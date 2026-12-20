@@ -188,6 +188,8 @@ open /Applications/EnclaveDrop.app
 1. **At Home (Local Wi-Fi Router):** Keep your Mac and phone on the same Wi-Fi network, open **EnclaveDrop**, scan the QR code with your phone camera, confirm the **6-digit verification code**, and click **Approve** on your Mac.
 2. **Away / Travel / Air-Gapped Mode (Personal Hotspot):** Turn **on** your phone's **Personal Hotspot** (you can even turn **Mobile Data OFF** for complete air-gapped isolation), connect your Mac Wi-Fi directly to your phone, click the refresh (`↻`) button in EnclaveDrop, and scan the QR code.
 
+> **Expected Chrome Android UI Note (Not a Bug):** Because EnclaveDrop uses an `http://<local_ip>:<port>` transport so you never have to install custom CA certificates that break strict UPI and banking apps, Chrome displays a `"Not secure"` label in the address bar and may prompt `"File can't be downloaded securely"` (**Discard** / **Keep**) when saving `.zip` or document files from Mac to Phone. This is normal browser behavior for local IP URLs: your files are already decrypted and verified in-browser via **256-bit Optical `ChaCha20-Poly1305` E2EE**, so simply tap **Keep** (or tap **Share** to save via Android's native Share Sheet with zero prompt).
+
 ---
 
 ## Automated 25-Vector Security Audit
@@ -232,6 +234,12 @@ Strict mobile banking and UPI apps scan Android for two things: enabled <strong>
 <summary><strong>Can someone else on the same Wi-Fi read my filenames, clipboard, or files since the URL starts with <code>http://</code>?</strong></summary>
 <br />
 No. Only the static application shell HTML is served on <code>GET /</code> (which contains zero user data or filenames). Every API payload, filename, thumbnail, clipboard message, and 4 MB file chunk transmitted over Wi-Fi is encrypted and authenticated with your 256-bit <code>ChaCha20-Poly1305</code> optical key, which was never sent over Wi-Fi in the first place.
+</details>
+
+<details>
+<summary><strong>Why does Chrome show <code>"Not secure"</code> in the URL bar or <code>"File can't be downloaded securely"</code> (Discard / Keep) on Mac-to-Phone downloads?</strong></summary>
+<br />
+This is expected Chrome Android behavior and <strong>not a bug or security leak</strong>. Chrome checks only whether the URL bar begins with <code>http://</code> vs. <code>https://</code>; it cannot inspect that EnclaveDrop already verified and decrypted the file inside JavaScript using your 256-bit Optical <code>ChaCha20-Poly1305</code> key (<code>blob:http://192.168.x.x/...</code>). Using local <code>http://</code> + application-layer E2EE is an intentional design choice so you never install custom Root CA certificates on Android that trigger RASP blocks in banking and UPI apps. Tap <strong>Keep</strong> to save the verified file, or tap <strong>Share</strong> next to any file (up to ~120 MB) to hand it directly to Android's native Share Sheet without triggering Chrome's download manager prompt.
 </details>
 
 <details>
