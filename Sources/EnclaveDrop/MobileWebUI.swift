@@ -25,7 +25,7 @@ enum MobileWebUI {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
   <link rel="icon" type="image/svg+xml" href="/icon.svg">
-  <title>CipherDrop | 100% Offline Encrypted Transfer</title>
+  <title>EnclaveDrop | 100% Offline Encrypted Transfer</title>
   <style nonce="__CSP_NONCE__">
     :root {
       color-scheme: light dark;
@@ -493,7 +493,7 @@ enum MobileWebUI {
         </svg>
       </div>
       <div>
-        <h1>CipherDrop</h1>
+        <h1>EnclaveDrop</h1>
         <p class="subtitle" id="conn-subtitle">100% Offline TLS 1.3 Vault</p>
       </div>
     </div>
@@ -507,7 +507,7 @@ enum MobileWebUI {
     <section id="view-unpaired" class="card" aria-labelledby="unpaired-heading">
       <h2 id="unpaired-heading">Scan QR Code on Your Mac</h2>
       <p class="desc" id="unpaired-desc">
-        Open CipherDrop on your Mac and scan the one-time QR code with your phone or tablet camera to start an offline encrypted session.
+        Open EnclaveDrop on your Mac and scan the one-time QR code with your phone or tablet camera to start an offline encrypted session.
       </p>
     </section>
 
@@ -564,8 +564,8 @@ enum MobileWebUI {
           <h2 id="receive-heading" style="margin: 0;">Receive from Mac</h2>
           <a id="download-zip-link" href="/api/download-all.zip" class="btn-link btn-secondary btn-compact" hidden>Save All as ZIP</a>
         </div>
-        <p class="desc">Files and folders you drop into CipherDrop on your Mac appear here with thumbnails and native Share Sheet support.</p>
-        <div id="mac-files-empty" class="empty-note">No files queued on your Mac yet. Drag files or folders onto CipherDrop on your Mac.</div>
+        <p class="desc">Files and folders you drop into EnclaveDrop on your Mac appear here with thumbnails and native Share Sheet support.</p>
+        <div id="mac-files-empty" class="empty-note">No files queued on your Mac yet. Drag files or folders onto EnclaveDrop on your Mac.</div>
         <ul id="mac-files-list" class="file-list" hidden></ul>
       </section>
 
@@ -592,9 +592,9 @@ enum MobileWebUI {
       <ol>
         <li>Tap <strong>Download Personal CA (.crt)</strong> below.</li>
         <li>On Android, open <strong>Settings -&gt; Security and privacy -&gt; More security settings -&gt; Install from device storage -&gt; CA certificate</strong> (tap <em>Install anyway</em>).</li>
-        <li>Select <code>CipherDrop-Personal-CA.crt</code> from Downloads. Future CipherDrop sessions connect with a trusted HTTPS padlock and zero browser warnings.</li>
+        <li>Select <code>EnclaveDrop-Personal-CA.crt</code> from Downloads. Future EnclaveDrop sessions connect with a trusted HTTPS padlock and zero browser warnings.</li>
       </ol>
-      <a id="ca-download-link" href="/api/ca.crt" class="btn-link btn-secondary btn-compact" download="CipherDrop-Personal-CA.crt">Download Personal CA (.crt)</a>
+      <a id="ca-download-link" href="/api/ca.crt" class="btn-link btn-secondary btn-compact" download="EnclaveDrop-Personal-CA.crt">Download Personal CA (.crt)</a>
     </details>
   </main>
 
@@ -923,7 +923,7 @@ enum MobileWebUI {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'X-CipherDrop-CSRF': csrfToken
+              'X-EnclaveDrop-CSRF': csrfToken
             },
             body: JSON.stringify({ text: clean })
           });
@@ -1015,7 +1015,7 @@ enum MobileWebUI {
           xhr.open('POST', '/api/upload', true);
           xhr.setRequestHeader('Content-Type', 'application/octet-stream');
           xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name));
-          xhr.setRequestHeader('X-CipherDrop-CSRF', csrfToken);
+          xhr.setRequestHeader('X-EnclaveDrop-CSRF', csrfToken);
 
           xhr.upload.addEventListener('progress', (ev) => {
             if (!ev.lengthComputable) return;
@@ -1063,7 +1063,7 @@ enum MobileWebUI {
           xhr.setRequestHeader('Content-Type', 'application/octet-stream');
           xhr.setRequestHeader('X-Upload-Id', uploadId);
           xhr.setRequestHeader('X-Chunk-Offset', String(chunkOffset));
-          xhr.setRequestHeader('X-CipherDrop-CSRF', csrfToken);
+          xhr.setRequestHeader('X-EnclaveDrop-CSRF', csrfToken);
 
           xhr.upload.addEventListener('progress', (ev) => {
             if (!ev.lengthComputable) return;
@@ -1125,7 +1125,7 @@ enum MobileWebUI {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'X-CipherDrop-CSRF': csrfToken
+            'X-EnclaveDrop-CSRF': csrfToken
           },
           body: JSON.stringify({
             filename: file.name,
@@ -1185,7 +1185,7 @@ enum MobileWebUI {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'X-CipherDrop-CSRF': csrfToken
+            'X-EnclaveDrop-CSRF': csrfToken
           },
           body: JSON.stringify({ uploadId })
         });
@@ -1306,7 +1306,7 @@ enum MobileWebUI {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',
-                'X-CipherDrop-CSRF': csrfToken
+                'X-EnclaveDrop-CSRF': csrfToken
               },
               body: JSON.stringify({ uploadId: cancelId })
             });
@@ -1335,7 +1335,7 @@ enum MobileWebUI {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'X-CipherDrop-CSRF': csrfToken
+              'X-EnclaveDrop-CSRF': csrfToken
             },
             body: '{}'
           });
@@ -1352,7 +1352,7 @@ enum MobileWebUI {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'X-CipherDrop-CSRF': tokenSnapshot
+              'X-EnclaveDrop-CSRF': tokenSnapshot
             },
             body: '{}'
           });

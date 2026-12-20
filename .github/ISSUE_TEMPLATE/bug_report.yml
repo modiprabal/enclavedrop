@@ -1,5 +1,5 @@
 name: Bug Report
-description: Report a transfer, pairing, or UI issue in CipherDrop
+description: Report a transfer, pairing, or UI issue in EnclaveDrop
 title: "[Bug]: "
 labels: ["bug"]
 body:
@@ -36,7 +36,7 @@ body:
     attributes:
       label: Steps to Reproduce
       placeholder: |
-        1. Start CipherDrop on Mac...
+        1. Start EnclaveDrop on Mac...
         2. Scan QR code on phone...
         3. Select a 4 GB video...
     validations:

@@ -113,7 +113,7 @@ enum NetworkUtils {
             let formatter = DateFormatter()
             formatter.locale = Locale(identifier: "en_US_POSIX")
             formatter.dateFormat = "yyyyMMdd-HHmmss"
-            return "CipherDrop-File-\(formatter.string(from: Date())).bin"
+            return "EnclaveDrop-File-\(formatter.string(from: Date())).bin"
         }
         // Cap UTF-8 byte length to 180 bytes (preserving extension) to stay safely under APFS 255-byte NAME_MAX
         if cleaned.utf8.count > 180 {

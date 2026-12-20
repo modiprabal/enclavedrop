@@ -4,11 +4,11 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT_DIR"
 
-echo "[1/4] Compiling CipherDrop release binary..."
+echo "[1/4] Compiling EnclaveDrop release binary..."
 swift build -c release
 
-BIN_PATH="$(swift build -c release --show-bin-path)/CipherDrop"
-APP_DIR="$ROOT_DIR/dist/CipherDrop.app"
+BIN_PATH="$(swift build -c release --show-bin-path)/EnclaveDrop"
+APP_DIR="$ROOT_DIR/dist/EnclaveDrop.app"
 CONTENTS_DIR="$APP_DIR/Contents"
 MACOS_DIR="$CONTENTS_DIR/MacOS"
 RESOURCES_DIR="$CONTENTS_DIR/Resources"
@@ -16,8 +16,8 @@ RESOURCES_DIR="$CONTENTS_DIR/Resources"
 rm -rf "$APP_DIR"
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 
-cp "$BIN_PATH" "$MACOS_DIR/CipherDrop"
-chmod +x "$MACOS_DIR/CipherDrop"
+cp "$BIN_PATH" "$MACOS_DIR/EnclaveDrop"
+chmod +x "$MACOS_DIR/EnclaveDrop"
 
 echo "[2/4] Bundling macOS AppIcon.icns..."
 if [[ -f "$ROOT_DIR/assets/AppIcon.icns" ]]; then
@@ -39,17 +39,17 @@ cat > "$CONTENTS_DIR/Info.plist" << 'EOF'
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleDisplayName</key>
-    <string>CipherDrop</string>
+    <string>EnclaveDrop</string>
     <key>CFBundleExecutable</key>
-    <string>CipherDrop</string>
+    <string>EnclaveDrop</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
-    <string>com.cipherdrop.macos</string>
+    <string>com.enclavedrop.macos</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>CipherDrop</string>
+    <string>EnclaveDrop</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -61,7 +61,7 @@ cat > "$CONTENTS_DIR/Info.plist" << 'EOF'
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>CipherDrop operates 100% offline over your local Wi-Fi or hotspot to transfer encrypted files between your Mac and mobile devices without ever connecting to the internet.</string>
+    <string>EnclaveDrop operates 100% offline over your local Wi-Fi or hotspot to transfer encrypted files between your Mac and mobile devices without ever connecting to the internet.</string>
     <key>CFBundleDocumentTypes</key>
     <array>
         <dict>
@@ -84,7 +84,7 @@ cat > "$CONTENTS_DIR/Info.plist" << 'EOF'
 </plist>
 EOF
 
-echo "[4/4] Ad-hoc signing CipherDrop.app..."
+echo "[4/4] Ad-hoc signing EnclaveDrop.app..."
 codesign --force --deep --sign - "$APP_DIR"
 
 echo "Done! Built native app at: $APP_DIR"

@@ -39,7 +39,7 @@ final class ZipArchiveService: @unchecked Sendable {
         let size: Int64
     }
 
-    private static let scratchDirectoryName = "cipherdrop-zips"
+    private static let scratchDirectoryName = "enclavedrop-zips"
     private static let dittoExecutableURL = URL(fileURLWithPath: "/usr/bin/ditto")
 
     private static let cacheLock = NSLock()
@@ -156,7 +156,7 @@ final class ZipArchiveService: @unchecked Sendable {
         timestampFormatter.dateFormat = "yyyyMMdd-HHmmss"
         let timestamp = timestampFormatter.string(from: Date())
 
-        let bundleFilename = "CipherDrop-Bundle-\(timestamp).zip"
+        let bundleFilename = "EnclaveDrop-Bundle-\(timestamp).zip"
         let archiveURL = jobDirectory.appendingPathComponent(bundleFilename, isDirectory: false)
 
         try Self.runDitto(arguments: [
@@ -177,7 +177,7 @@ final class ZipArchiveService: @unchecked Sendable {
         return archiveURL
     }
 
-    /// Removes the entire `cipherdrop-zips` temporary folder and invalidates cached bundle pointers.
+    /// Removes the entire `enclavedrop-zips` temporary folder and invalidates cached bundle pointers.
     func cleanupAllScratchArchives() {
         Self.cacheLock.lock()
         Self.cachedSignature = nil

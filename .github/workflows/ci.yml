@@ -12,15 +12,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build CipherDrop.app and package DMG/ZIP
+      - name: Build EnclaveDrop.app and package DMG/ZIP
         run: |
           chmod +x build_app.sh scripts/package_release.sh
           ./scripts/package_release.sh "${GITHUB_REF_NAME#v}"
 
       - name: Verify zero external internet URLs in binary
         run: |
-          if strings dist/CipherDrop.app/Contents/MacOS/CipherDrop | grep -E "https?://[a-zA-Z0-9]" | grep -v "w3.org/2000/svg"; then
-            echo "Error: Unexpected external URL found in CipherDrop binary!" >&2
+          if strings dist/EnclaveDrop.app/Contents/MacOS/EnclaveDrop | grep -E "https?://[a-zA-Z0-9]" | grep -v "w3.org/2000/svg"; then
+            echo "Error: Unexpected external URL found in EnclaveDrop binary!" >&2
             exit 1
           fi
 
@@ -28,17 +28,17 @@ jobs:
         run: |
           TMPBIN="$(mktemp)"
           swiftc -O -parse-as-library \
-            Sources/CipherDrop/NetworkUtils.swift \
-            Sources/CipherDrop/PrivateRootCAManager.swift \
-            Sources/CipherDrop/TLSIdentityProvider.swift \
-            Sources/CipherDrop/TransferModels.swift \
-            Sources/CipherDrop/ClipboardVault.swift \
-            Sources/CipherDrop/ZipArchiveService.swift \
-            Sources/CipherDrop/MediaIntelligenceService.swift \
-            Sources/CipherDrop/ChunkedUploadManager.swift \
-            Sources/CipherDrop/MacNotificationService.swift \
-            Sources/CipherDrop/MobileWebUI.swift \
-            Sources/CipherDrop/HTTPStreamServer.swift \
+            Sources/EnclaveDrop/NetworkUtils.swift \
+            Sources/EnclaveDrop/PrivateRootCAManager.swift \
+            Sources/EnclaveDrop/TLSIdentityProvider.swift \
+            Sources/EnclaveDrop/TransferModels.swift \
+            Sources/EnclaveDrop/ClipboardVault.swift \
+            Sources/EnclaveDrop/ZipArchiveService.swift \
+            Sources/EnclaveDrop/MediaIntelligenceService.swift \
+            Sources/EnclaveDrop/ChunkedUploadManager.swift \
+            Sources/EnclaveDrop/MacNotificationService.swift \
+            Sources/EnclaveDrop/MobileWebUI.swift \
+            Sources/EnclaveDrop/HTTPStreamServer.swift \
             scripts/verify_server.swift \
             -o "$TMPBIN"
           "$TMPBIN"
@@ -47,7 +47,7 @@ jobs:
       - name: Upload DMG, ZIP, and SHA256SUMS artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: CipherDrop-macOS-Release
+          name: EnclaveDrop-macOS-Release
           path: |
             dist/*.dmg
             dist/*.zip

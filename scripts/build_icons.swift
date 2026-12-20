@@ -102,7 +102,7 @@ func renderMacOSSquircleIcon(pixelSize px: Int, sourceCG: CGImage) -> Data? {
     return rep.representation(using: .png, properties: [:])
 }
 
-let iconsetDir = fm.temporaryDirectory.appendingPathComponent("CipherDrop-\(UUID().uuidString).iconset", isDirectory: true)
+let iconsetDir = fm.temporaryDirectory.appendingPathComponent("EnclaveDrop-\(UUID().uuidString).iconset", isDirectory: true)
 try fm.createDirectory(at: iconsetDir, withIntermediateDirectories: true)
 defer { try? fm.removeItem(at: iconsetDir) }
 

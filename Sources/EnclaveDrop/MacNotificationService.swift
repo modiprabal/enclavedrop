@@ -36,17 +36,17 @@ final class MacNotificationService: NSObject, UNUserNotificationCenterDelegate {
         let content = UNMutableNotificationContent()
         // Classified privacy: never include sensitive filenames in macOS Notification Center banners or SQLite logs
         if isDuplicateSkipped {
-            content.title = "CipherDrop - Duplicate Skipped"
+            content.title = "EnclaveDrop - Duplicate Skipped"
             if count > 1 {
                 content.body = "Skipped \(count) duplicate files already present in your encrypted destination folder."
             } else {
                 content.body = "Skipped 1 duplicate file with an identical SHA-256 hash."
             }
         } else if count > 1 {
-            content.title = "CipherDrop - Transfer Complete"
+            content.title = "EnclaveDrop - Transfer Complete"
             content.body = "Verified and saved \(count) files to your private destination folder."
         } else {
-            content.title = "CipherDrop - Transfer Complete"
+            content.title = "EnclaveDrop - Transfer Complete"
             content.body = "Verified and saved 1 file to your private destination folder."
         }
 
@@ -56,7 +56,7 @@ final class MacNotificationService: NSObject, UNUserNotificationCenterDelegate {
         }
 
         let request = UNNotificationRequest(
-            identifier: "cipherdrop.transfer.\(UUID().uuidString)",
+            identifier: "enclavedrop.transfer.\(UUID().uuidString)",
             content: content,
             trigger: nil
         )

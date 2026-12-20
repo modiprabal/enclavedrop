@@ -57,7 +57,7 @@ struct MainWindowView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text("CipherDrop")
+                    Text("EnclaveDrop")
                         .font(.headline)
                     Text("100% Offline")
                         .font(.caption2.weight(.semibold))
@@ -396,7 +396,7 @@ struct MainWindowView: View {
                     .font(.caption)
                     .foregroundStyle(.green)
 
-                Text("Once paired, open 'Zero TLS Warnings Setup' on your phone to install CipherDrop-Personal-CA.crt once.")
+                Text("Once paired, open 'Zero TLS Warnings Setup' on your phone to install EnclaveDrop-Personal-CA.crt once.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
 
@@ -451,7 +451,7 @@ struct MainWindowView: View {
                 }
             }
 
-            Text("100% Offline Guarantee: CipherDrop never connects to the internet, cloud servers, or telemetry endpoints.")
+            Text("100% Offline Guarantee: EnclaveDrop never connects to the internet, cloud servers, or telemetry endpoints.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }

@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="assets/app-icon-256.png" alt="CipherDrop macOS App Icon" width="144" height="144" />
+<img src="assets/app-icon-256.png" alt="EnclaveDrop macOS App Icon" width="144" height="144" />
 
-# CipherDrop
+# EnclaveDrop
 
-### 100% Offline, Classified-Grade Local File & Clipboard Transfer for macOS and Android
+### 100% Offline, Classified-Grade Two-Way File & Clipboard Transfer Between Mac and Android (`Mac <-> Android`)
 
-**Zero Phone App &bull; Zero Developer Options (Banking-App Safe) &bull; Strict TLS 1.3 &bull; ~1.1 MB Native Swift**
+**Bidirectional (`Phone <-> Mac`) &bull; Zero Phone App &bull; Zero Developer Options (Banking-App Safe) &bull; Strict TLS 1.3 &bull; ~1.1 MB Native Swift**
 
 [![Platform](https://img.shields.io/badge/macOS-15.0%2B-0A3666?style=flat-square)](#installation--quick-start)
 [![Language](https://img.shields.io/badge/Swift-Pure%20Native%20(~1.1%20MB)-0EA5E9?style=flat-square)](#project-structure)
@@ -15,8 +15,8 @@
 [![Dependencies](https://img.shields.io/badge/3rd--Party%20Dependencies-0-6366F1?style=flat-square)](#contributing)
 [![License](https://img.shields.io/badge/License-Apache%202.0%20%2B%20Commons%20Clause-334155?style=flat-square)](./LICENSE)
 
-[**Why CipherDrop?**](#why-cipherdrop-exists) &bull;
-[**Competitor Comparison**](#cipherdrop-vs-existing-alternatives) &bull;
+[**Why EnclaveDrop?**](#why-enclavedrop-exists) &bull;
+[**Competitor Comparison**](#enclavedrop-vs-existing-alternatives) &bull;
 [**Security & Offline Proof**](#100-offline-guarantee) &bull;
 [**Features**](#key-features) &bull;
 [**Quick Start**](#installation--quick-start) &bull;
@@ -24,13 +24,23 @@
 
 <br />
 
-<img src="assets/hero-banner.png" alt="CipherDrop Offline Encrypted Mac to Android Vault Illustration" width="840" />
+<img src="assets/hero-banner.png" alt="EnclaveDrop Offline Bidirectional Encrypted Mac and Android Vault Illustration" width="840" />
 
 </div>
 
 ---
 
-## Why CipherDrop Exists
+## True Two-Way Transfer (`Android <-> Mac`)
+
+Unlike one-way receivers or single-direction CLI tools, **EnclaveDrop** provides a full bidirectional workspace in a single session:
+
+- **Android / Phone -> Mac:** Stream original-quality photos, RAW (`.dng`) files, documents, and multi-gigabyte 4K/8K videos straight to your Mac vault (`~/Downloads/EnclaveDrop`) with **16 MB resumable chunking**, **lazy SHA-256 duplicate skipping**, and **smart auto-folders** (`Photos/`, `Videos/`, `RAW/`, `Documents/`, or `YYYY-MM/`).
+- **Mac -> Android / Phone:** Drag files or entire Finder folders onto the EnclaveDrop window (or straight onto the macOS Dock icon) to make them immediately downloadable on your phone with **live photo/video thumbnails**, one-tap **Save All as ZIP**, and native **Share Sheet** forwarding (`navigator.share`).
+- **Mac <-> Android Clipboard:** Beam links, notes, or OTP codes in **both directions** inside an encrypted RAM-only scratchpad that wipes itself automatically on disconnect.
+
+---
+
+## Why EnclaveDrop Exists
 
 Transferring large 4K/8K videos, RAW photos, folders, and confidential documents between a **Mac** and an **Android phone** (Samsung Galaxy S24/S25 Ultra, Google Pixel, OnePlus, Nothing, Xiaomi, Motorola) has remained broken for years.
 
@@ -43,17 +53,17 @@ Every existing category forces a frustrating compromise:
 3. **Cloud & WebRTC Privacy / Memory Limits:**  
    Uploading sensitive contracts or multi-gigabyte videos to cloud drives just to move them across your desk wastes bandwidth and exposes private files to third-party servers. Browser WebRTC drop tools (*Snapdrop*, *PairDrop*) rely on public cloud signaling servers by default and buffer data in browser RAM, crashing mobile tabs on large 8K video files.
 4. **Paid Subscriptions & Heavy Runtimes:**  
-   Commercial Android-to-Mac apps lock basic file transfers behind \$20 to \$40/year subscriptions, while cross-platform tools bundle 80 to 200 MB runtimes and require installing apps on **both** devices.
+   Commercial Mac and Android transfer apps lock two-way file transfers behind \$20 to \$40/year subscriptions (often restricting free tiers to one direction only), while cross-platform tools bundle 80 to 200 MB runtimes and require installing apps on **both** devices.
 
-**CipherDrop** eliminates all four problems: a **~1.1 MB pure native SwiftUI macOS menu-bar and desktop app** with **zero third-party dependencies** that pairs via a **single-use cryptographic QR code** directly with your phone's built-in browser over **strict TLS 1.3**.
+**EnclaveDrop** eliminates all four problems: a **~1.1 MB pure native SwiftUI macOS menu-bar and desktop app** with **zero third-party dependencies** that pairs via a **single-use cryptographic QR code** directly with your phone's built-in browser over **strict TLS 1.3**.
 
 ---
 
-## CipherDrop vs. Existing Alternatives
+## EnclaveDrop vs. Existing Alternatives
 
-Here is an honest, side-by-side comparison against the most widely used Mac-to-Android transfer tools:
+Here is an honest, side-by-side comparison against the most widely used Mac and Android file transfer tools:
 
-| Feature / Security Property | **CipherDrop** | **LocalSend** | **OpenMTP** | **NearDrop** | **PairDrop / Snapdrop** | **MacDroid** | **`qrcp`** |
+| Feature / Security Property | **EnclaveDrop** | **LocalSend** | **OpenMTP** | **NearDrop** | **PairDrop / Snapdrop** | **MacDroid** | **`qrcp`** |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Connection Transport** | Local Wi-Fi or Hotspot (HTTPS) | Local Wi-Fi (HTTPS) | USB Cable (MTP / ADB) | Local Wi-Fi (Quick Share) | WebRTC + Signaling Server | USB / Wi-Fi (MTP / ADB) | Local Wi-Fi (CLI) |
 | **App Required on Phone** | **None (Built-in Browser)** | Required on both | None | None (Built-in Quick Share) | None (Browser) | None | None (Browser) |
@@ -71,9 +81,9 @@ Here is an honest, side-by-side comparison against the most widely used Mac-to-A
 | **Mac Footprint & Stack** | **~1.1 MB Native Swift** | ~85 MB Flutter | ~180 MB Electron | ~2 MB Native Swift | Browser Tab | ~45 MB Commercial | ~15 MB Go CLI |
 | **Cost** | **Free** | Free | Free | Free | Free | **\$20+/yr Paid Pro** | Free |
 
-### When to Choose CipherDrop vs. Another Tool
+### When to Choose EnclaveDrop vs. Another Tool
 
-- **Choose CipherDrop** when you want **zero apps installed on your phone**, **100% compatibility with strict mobile banking apps** (Developer Options stays OFF), **classified-grade local TLS 1.3 security** (`0600` permissions, Spotlight suppression, single-interface binding, mutual 6-digit verification), and **bulletproof 4K/8K camera-roll backups** with SHA-256 duplicate skipping and auto-resumable 16 MB chunks.
+- **Choose EnclaveDrop** when you want **zero apps installed on your phone**, **100% compatibility with strict mobile banking apps** (Developer Options stays OFF), **classified-grade local TLS 1.3 security** (`0600` permissions, Spotlight suppression, single-interface binding, mutual 6-digit verification), and **bulletproof 4K/8K camera-roll backups** with SHA-256 duplicate skipping and auto-resumable 16 MB chunks.
 - **Choose LocalSend** if you regularly share between Windows, Linux, Android, and iOS all together and don't mind installing a dedicated app on every single device.
 - **Choose NearDrop** if you only ever send 1 or 2 quick photos one-way from Android's built-in Quick Share sheet to your Mac Downloads folder.
 - **Choose a USB ADB CLI** if you don't use banking apps that check Developer Options and need raw shell access to `/sdcard/` over a USB 3 cable.
@@ -82,16 +92,16 @@ Here is an honest, side-by-side comparison against the most widely used Mac-to-A
 
 ## 100% Offline Guarantee
 
-CipherDrop is built for journalists, executives, engineers, lawyers, researchers, and privacy-conscious users transferring **highly confidential or classified files**:
+EnclaveDrop is built for journalists, executives, engineers, lawyers, researchers, and privacy-conscious users transferring **highly confidential or classified files**:
 
-- **Zero Outbound Internet Calls:** CipherDrop contains **no** analytics, telemetry, crash reporters, update checkers, external fonts/CDNs, or cloud signaling servers.
+- **Zero Outbound Internet Calls:** EnclaveDrop contains **no** analytics, telemetry, crash reporters, update checkers, external fonts/CDNs, or cloud signaling servers.
 - **Zero Third-Party Dependencies:** Built 100% on Apple's native system frameworks (`SwiftUI`, `Network`, `Security`, `CryptoKit`, `AVFoundation`, `CoreImage`), eliminating third-party supply-chain risks.
 - **Audit the Binary Yourself in 2 Seconds:**
   ```bash
-  strings dist/CipherDrop.app/Contents/MacOS/CipherDrop | grep -E "https?://[a-zA-Z0-9]" | grep -v "w3.org/2000/svg"
+  strings dist/EnclaveDrop.app/Contents/MacOS/EnclaveDrop | grep -E "https?://[a-zA-Z0-9]" | grep -v "w3.org/2000/svg"
   # Output: (empty - zero external internet URLs; only the standard W3C inline SVG XML namespace exists)
   ```
-- **Zero Background Ports:** Clicking **Stop Server** (or quitting CipherDrop, or letting the 15-minute idle watchdog trigger) closes the socket completely (`0` open ports).
+- **Zero Background Ports:** Clicking **Stop Server** (or quitting EnclaveDrop, or letting the 15-minute idle watchdog trigger) closes the socket completely (`0` open ports).
 
 ---
 
@@ -101,7 +111,7 @@ Even on shared Wi-Fi, no other device on the network can inspect queued files, p
 
 ```mermaid
 sequenceDiagram
-    participant Mac as CipherDrop (macOS)
+    participant Mac as EnclaveDrop (macOS)
     participant Phone as Mobile Browser (Android / iOS)
     Note over Mac: Binds TLS 1.3 socket ONLY to selected LAN/Hotspot IP
     Mac->>Mac: Generate in-memory TLS key + 256-bit one-time QR secret
@@ -111,7 +121,7 @@ sequenceDiagram
     Mac-->>Phone: Issue HttpOnly __Host- cookie + 6-digit SAS code (transfers locked 403)
     Note over Mac,Phone: User verifies matching 6-digit code & clicks "Approve" on Mac
     Mac->>Mac: Burn QR secret permanently + lock session to single client IP
-    Mac-->>Phone: Issue 256-bit X-CipherDrop-CSRF + 128-bit ?dl= capability tokens
+    Mac-->>Phone: Issue 256-bit X-EnclaveDrop-CSRF + 128-bit ?dl= capability tokens
     Phone<<->>Mac: Bidirectional streaming transfers & RAM clipboard unlocked
 ```
 
@@ -126,8 +136,8 @@ sequenceDiagram
 
 ### 2. Zero-Warning Personal Local Root CA (`RFC-1918` Constrained)
 - Browsers normally display a one-time *"Your connection is not private"* warning on self-signed local IP certificates.
-- Clicking **Generate Personal Local CA** creates a private Root CA on your Mac (`0700` folder, `0600` private key). Installing `CipherDrop-Personal-CA.crt` once on your phone gives every future session an instant **trusted HTTPS padlock with zero warnings**.
-- **Cryptographic Blast-Radius Lock:** The Root CA embeds critical X.509 **`nameConstraints`** permitting **only** RFC-1918 private local subnets (`192.168.0.0/16`, `10.0.0.0/8`, `172.16.0.0/12`, `127.0.0.0/8`) and `.cipherdrop.local`. Even when trusted on your phone, it is cryptographically incapable of ever signing a valid certificate for `google.com`, banking domains, or any public IP.
+- Clicking **Generate Personal Local CA** creates a private Root CA on your Mac (`0700` folder, `0600` private key). Installing `EnclaveDrop-Personal-CA.crt` once on your phone gives every future session an instant **trusted HTTPS padlock with zero warnings**.
+- **Cryptographic Blast-Radius Lock:** The Root CA embeds critical X.509 **`nameConstraints`** permitting **only** RFC-1918 private local subnets (`192.168.0.0/16`, `10.0.0.0/8`, `172.16.0.0/12`, `127.0.0.0/8`) and `.enclavedrop.local`. Even when trusted on your phone, it is cryptographically incapable of ever signing a valid certificate for `google.com`, banking domains, or any public IP.
 
 ### 3. Camera-Roll & Media Smarts
 - **Lazy Size-First SHA-256 Deduplication:** Scans existing file sizes first and computes SHA-256 hashes only when byte counts match, skipping already-backed-up photos and videos near-instantly even across folders with 10,000+ media files.
@@ -135,7 +145,7 @@ sequenceDiagram
 - **Live Photo/Video Thumbnails + Native Share Sheet:** Renders cached 160px JPEG previews on your phone alongside a native **Share** button (`navigator.share`) to send Mac screenshots or PDFs straight into WhatsApp, Signal, Telegram, or Gmail.
 
 ### 4. Everyday Mac Workflow & Classified Vault Hygiene
-- **Drag-to-Dock, Folder Auto-ZIP & "Save All as ZIP":** Drag files or entire folders onto the CipherDrop window or macOS Dock icon. Folders are scanned to reject external symlinks before zipping, and queuing 2+ files exposes a single-tap **Save All as ZIP** archive on your phone.
+- **Drag-to-Dock, Folder Auto-ZIP & "Save All as ZIP":** Drag files or entire folders onto the EnclaveDrop window or macOS Dock icon. Folders are scanned to reject external symlinks before zipping, and queuing 2+ files exposes a single-tap **Save All as ZIP** archive on your phone.
 - **Bidirectional RAM-Only Clipboard:** Share links, notes, or OTPs in memory with predictive keyboard learning disabled; wiped automatically on disconnect (`Clear-Site-Data`).
 - **Classified Storage Defaults:** Saved files default to **`0600` (`rw-------`, owner-only)** inside **`0700`** directories, `.metadata_never_index` prevents macOS Spotlight indexing, and macOS completion banners redact filenames from your lock screen.
 
@@ -148,47 +158,47 @@ sequenceDiagram
 Requires macOS 15.0+ and Apple Command Line Tools (`xcode-select --install`):
 
 ```bash
-git clone https://github.com/modiprabal/cipherdrop.git
-cd cipherdrop
+git clone https://github.com/modiprabal/enclavedrop.git
+cd enclavedrop
 ./build_app.sh
-cp -R dist/CipherDrop.app /Applications/
-open /Applications/CipherDrop.app
+cp -R dist/EnclaveDrop.app /Applications/
+open /Applications/EnclaveDrop.app
 ```
 
 ### Option B: Download Prebuilt `.dmg` From GitHub Releases
 
-1. Download `CipherDrop-v1.0.0-macOS.dmg` from **Releases** (and optionally verify its checksum against `SHA256SUMS.txt`).
-2. Open the `.dmg` and drag **CipherDrop.app** into **Applications**.
+1. Download `EnclaveDrop-v1.0.0-macOS.dmg` from **Releases** (and optionally verify its checksum against `SHA256SUMS.txt`).
+2. Open the `.dmg` and drag **EnclaveDrop.app** into **Applications**.
 3. *First-launch note for community builds without a paid Apple Developer ID:* If macOS Gatekeeper shows an unverified-developer prompt, run:
    ```bash
-   xattr -cr /Applications/CipherDrop.app
+   xattr -cr /Applications/EnclaveDrop.app
    ```
    (Or compile directly from source in one command using `./build_app.sh` above, which signs locally on your Mac with zero Gatekeeper prompts.)
 
 ### Pairing Modes: Home Wi-Fi vs. Air-Gapped Travel Hotspot
 
-1. **At Home (Local Wi-Fi Router):** Keep your Mac and phone on the same Wi-Fi network, open **CipherDrop**, scan the QR code with your phone camera, confirm the **6-digit verification code**, and click **Approve** on your Mac.
-2. **Away / Travel / Air-Gapped Mode (Personal Hotspot):** Turn **on** your phone's **Personal Hotspot** (you can even turn **Mobile Data OFF** for complete air-gapped isolation), connect your Mac Wi-Fi directly to your phone, click the refresh (`↻`) button in CipherDrop, and scan the QR code.
+1. **At Home (Local Wi-Fi Router):** Keep your Mac and phone on the same Wi-Fi network, open **EnclaveDrop**, scan the QR code with your phone camera, confirm the **6-digit verification code**, and click **Approve** on your Mac.
+2. **Away / Travel / Air-Gapped Mode (Personal Hotspot):** Turn **on** your phone's **Personal Hotspot** (you can even turn **Mobile Data OFF** for complete air-gapped isolation), connect your Mac Wi-Fi directly to your phone, click the refresh (`↻`) button in EnclaveDrop, and scan the QR code.
 
 ---
 
 ## Automated 25-Vector Security Audit
 
-CipherDrop includes an adversarial security verification suite ([scripts/verify_server.swift](./scripts/verify_server.swift)) testing X.509 `nameConstraints` public-domain rejection, external symlink escape blocking, DOM XSS sink absence, single-interface `lsof` binding, TLS 1.2 downgrade rejection, HTTP `Transfer-Encoding` & duplicate `Content-Length` smuggling (`400`), DNS rebinding (`421`), 5-strike brute-force IP lockouts (`429`), cross-port CSRF & `?dl=` capability enforcement (`403`), SHA-256 tamper rejection (`422`), Unicode BiDi RLO stripping, `0600`/`0700` POSIX permissions, resumable chunked recovery, and zero macOS Keychain leakage:
+EnclaveDrop includes an adversarial security verification suite ([scripts/verify_server.swift](./scripts/verify_server.swift)) testing X.509 `nameConstraints` public-domain rejection, external symlink escape blocking, DOM XSS sink absence, single-interface `lsof` binding, TLS 1.2 downgrade rejection, HTTP `Transfer-Encoding` & duplicate `Content-Length` smuggling (`400`), DNS rebinding (`421`), 5-strike brute-force IP lockouts (`429`), cross-port CSRF & `?dl=` capability enforcement (`403`), SHA-256 tamper rejection (`422`), Unicode BiDi RLO stripping, `0600`/`0700` POSIX permissions, resumable chunked recovery, and zero macOS Keychain leakage:
 
 ```bash
 TMPBIN="$(mktemp)" && swiftc -O -parse-as-library \
-  Sources/CipherDrop/NetworkUtils.swift \
-  Sources/CipherDrop/PrivateRootCAManager.swift \
-  Sources/CipherDrop/TLSIdentityProvider.swift \
-  Sources/CipherDrop/TransferModels.swift \
-  Sources/CipherDrop/ClipboardVault.swift \
-  Sources/CipherDrop/ZipArchiveService.swift \
-  Sources/CipherDrop/MediaIntelligenceService.swift \
-  Sources/CipherDrop/ChunkedUploadManager.swift \
-  Sources/CipherDrop/MacNotificationService.swift \
-  Sources/CipherDrop/MobileWebUI.swift \
-  Sources/CipherDrop/HTTPStreamServer.swift \
+  Sources/EnclaveDrop/NetworkUtils.swift \
+  Sources/EnclaveDrop/PrivateRootCAManager.swift \
+  Sources/EnclaveDrop/TLSIdentityProvider.swift \
+  Sources/EnclaveDrop/TransferModels.swift \
+  Sources/EnclaveDrop/ClipboardVault.swift \
+  Sources/EnclaveDrop/ZipArchiveService.swift \
+  Sources/EnclaveDrop/MediaIntelligenceService.swift \
+  Sources/EnclaveDrop/ChunkedUploadManager.swift \
+  Sources/EnclaveDrop/MacNotificationService.swift \
+  Sources/EnclaveDrop/MobileWebUI.swift \
+  Sources/EnclaveDrop/HTTPStreamServer.swift \
   scripts/verify_server.swift \
   -o "$TMPBIN" && "$TMPBIN" && rm -f "$TMPBIN"
 ```
@@ -202,17 +212,17 @@ Read [SECURITY.md](./SECURITY.md) for the complete cryptographic and protocol sp
 <details>
 <summary><strong>Where do files sent from my Mac land on my phone?</strong></summary>
 <br />
-They save directly to your phone's standard <strong>Downloads</strong> folder (<code>/storage/emulated/0/Download</code> in Samsung <em>My Files</em> / Google <em>Files</em> on Android, or the <em>Files</em> app on iPhone/iPad). Any photos or videos automatically appear inside your phone's Gallery under the <em>Download</em> album, or you can tap <strong>Share</strong> inside CipherDrop to forward a file directly into another app.
+They save directly to your phone's standard <strong>Downloads</strong> folder (<code>/storage/emulated/0/Download</code> in Samsung <em>My Files</em> / Google <em>Files</em> on Android, or the <em>Files</em> app on iPhone/iPad). Any photos or videos automatically appear inside your phone's Gallery under the <em>Download</em> album, or you can tap <strong>Share</strong> inside EnclaveDrop to forward a file directly into another app.
 </details>
 
 <details>
 <summary><strong>Why does Chrome say "Your connection is not private" on my very first scan?</strong></summary>
 <br />
-Your connection <strong>is</strong> TLS 1.3 encrypted! Browsers show that prompt on the first scan only because public certificate authorities (like Let's Encrypt) never issue certificates for private local Wi-Fi IP addresses (<code>192.168.x.x</code>). Tap <strong>Advanced -&gt; Proceed</strong> once and verify the matching 6-digit code on your Mac, or enable CipherDrop's one-time <strong>Personal Local CA</strong> in the sidebar to get a trusted padlock with zero warnings permanently.
+Your connection <strong>is</strong> TLS 1.3 encrypted! Browsers show that prompt on the first scan only because public certificate authorities (like Let's Encrypt) never issue certificates for private local Wi-Fi IP addresses (<code>192.168.x.x</code>). Tap <strong>Advanced -&gt; Proceed</strong> once and verify the matching 6-digit code on your Mac, or enable EnclaveDrop's one-time <strong>Personal Local CA</strong> in the sidebar to get a trusted padlock with zero warnings permanently.
 </details>
 
 <details>
-<summary><strong>Does CipherDrop compress or strip EXIF metadata from photos, RAW files, or 8K videos?</strong></summary>
+<summary><strong>Does EnclaveDrop compress or strip EXIF metadata from photos, RAW files, or 8K videos?</strong></summary>
 <br />
 Never. Every file is streamed bit-for-bit identically and verified against a full-file SHA-256 hash before being committed to disk.
 </details>
@@ -230,10 +240,10 @@ Any device with a modern web browser (Chrome, Samsung Internet, Brave, Firefox, 
 ```text
 .
 ├── Package.swift                      # Zero-dependency Swift Package manifest (macOS 15+)
-├── build_app.sh                       # Compiles release binary & signs dist/CipherDrop.app
+├── build_app.sh                       # Compiles release binary & signs dist/EnclaveDrop.app
 ├── assets/                            # AppIcon.icns, macOS squircle PNGs, SVG logo & hero banner
-├── Sources/CipherDrop/
-│   ├── CipherDropApp.swift            # SwiftUI Window + MenuBarExtra + Dock/Finder drop delegate
+├── Sources/EnclaveDrop/
+│   ├── EnclaveDropApp.swift            # SwiftUI Window + MenuBarExtra + Dock/Finder drop delegate
 │   ├── MainWindowView.swift           # Native macOS split-view workspace UI
 │   ├── TransferViewModel.swift        # Session lifecycle, idle watchdog & debounced notifications
 │   ├── HTTPStreamServer.swift         # Pure Network.framework TLS 1.3 streaming HTTP/1.1 engine

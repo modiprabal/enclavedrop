@@ -8,10 +8,10 @@ VERSION="${1:-1.0.0}"
 
 ./build_app.sh
 
-APP_PATH="$ROOT_DIR/dist/CipherDrop.app"
+APP_PATH="$ROOT_DIR/dist/EnclaveDrop.app"
 DMG_STAGING="$(mktemp -d)"
-DMG_NAME="CipherDrop-v${VERSION}-macOS.dmg"
-ZIP_NAME="CipherDrop-v${VERSION}-macOS.zip"
+DMG_NAME="EnclaveDrop-v${VERSION}-macOS.dmg"
+ZIP_NAME="EnclaveDrop-v${VERSION}-macOS.zip"
 DMG_PATH="$ROOT_DIR/dist/$DMG_NAME"
 ZIP_PATH="$ROOT_DIR/dist/$ZIP_NAME"
 SUMS_PATH="$ROOT_DIR/dist/SHA256SUMS.txt"
@@ -24,11 +24,11 @@ trap cleanup EXIT
 rm -f "$DMG_PATH" "$ZIP_PATH" "$SUMS_PATH"
 
 echo "[1/3] Creating macOS drag-to-Applications DMG ($DMG_NAME)..."
-cp -R "$APP_PATH" "$DMG_STAGING/CipherDrop.app"
+cp -R "$APP_PATH" "$DMG_STAGING/EnclaveDrop.app"
 ln -s /Applications "$DMG_STAGING/Applications"
 
 hdiutil create \
-    -volname "CipherDrop" \
+    -volname "EnclaveDrop" \
     -srcfolder "$DMG_STAGING" \
     -ov \
     -format UDZO \

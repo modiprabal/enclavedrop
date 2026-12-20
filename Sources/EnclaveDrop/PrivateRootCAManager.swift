@@ -32,7 +32,7 @@ enum PrivateRootCAManager {
 
     static let keyFilename = "ca-key.pem"
     static let certPEMFilename = "ca-cert.pem"
-    static let certCRTFilename = "CipherDrop-Personal-CA.crt"
+    static let certCRTFilename = "EnclaveDrop-Personal-CA.crt"
 
     static func storageDirectory(baseDirectory: URL? = nil) -> URL {
         if let baseDirectory {
@@ -45,7 +45,7 @@ enum PrivateRootCAManager {
         let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support", isDirectory: true)
         return appSupport
-            .appendingPathComponent("CipherDrop", isDirectory: true)
+            .appendingPathComponent("EnclaveDrop", isDirectory: true)
             .appendingPathComponent("PrivateCA", isDirectory: true)
     }
 
@@ -99,7 +99,7 @@ enum PrivateRootCAManager {
         )
         try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
 
-        let stagingDir = fm.temporaryDirectory.appendingPathComponent("cipherdrop-ca-stage-\(UUID().uuidString)", isDirectory: true)
+        let stagingDir = fm.temporaryDirectory.appendingPathComponent("enclavedrop-ca-stage-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(
             at: stagingDir,
             withIntermediateDirectories: true,
@@ -121,15 +121,15 @@ enum PrivateRootCAManager {
         prompt = no
 
         [req_distinguished_name]
-        CN = CipherDrop Personal Root CA
-        O = CipherDrop Local Trust
+        CN = EnclaveDrop Personal Root CA
+        O = EnclaveDrop Local Trust
 
         [v3_ca]
         basicConstraints = critical,CA:TRUE,pathlen:0
         keyUsage = critical,keyCertSign,cRLSign
         subjectKeyIdentifier = hash
         authorityKeyIdentifier = keyid:always,issuer
-        nameConstraints = critical,permitted;IP:192.168.0.0/255.255.0.0,permitted;IP:10.0.0.0/255.0.0.0,permitted;IP:172.16.0.0/255.240.0.0,permitted;IP:127.0.0.0/255.0.0.0,permitted;DNS:.cipherdrop.local,permitted;DNS:cipherdrop.local
+        nameConstraints = critical,permitted;IP:192.168.0.0/255.255.0.0,permitted;IP:10.0.0.0/255.0.0.0,permitted;IP:172.16.0.0/255.240.0.0,permitted;IP:127.0.0.0/255.0.0.0,permitted;DNS:.enclavedrop.local,permitted;DNS:enclavedrop.local
         """
         try caConfig.write(to: cnfURL, atomically: true, encoding: .utf8)
 

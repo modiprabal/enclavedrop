@@ -54,15 +54,15 @@ enum TLSIdentityProvider {
 
     private static func makeSubjectAltNameLine(sanitizedIP: String) -> String {
         if sanitizedIP.isEmpty || sanitizedIP == "127.0.0.1" {
-            return "IP:127.0.0.1,DNS:session.cipherdrop.local"
+            return "IP:127.0.0.1,DNS:session.enclavedrop.local"
         } else {
-            return "IP:\(sanitizedIP),IP:127.0.0.1,DNS:session.cipherdrop.local"
+            return "IP:\(sanitizedIP),IP:127.0.0.1,DNS:session.enclavedrop.local"
         }
     }
 
     private static func generateCASignedInMemoryIdentity(ipAddress: String) throws -> EphemeralTLSIdentity {
         let fm = FileManager.default
-        let tempDir = fm.temporaryDirectory.appendingPathComponent("cipherdrop-tls-ca-\(UUID().uuidString)", isDirectory: true)
+        let tempDir = fm.temporaryDirectory.appendingPathComponent("enclavedrop-tls-ca-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: tempDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         defer {
             try? fm.removeItem(at: tempDir)
@@ -86,8 +86,8 @@ enum TLSIdentityProvider {
         prompt = no
 
         [req_distinguished_name]
-        CN = session.cipherdrop.local
-        O = CipherDrop Ephemeral Local Session
+        CN = session.enclavedrop.local
+        O = EnclaveDrop Ephemeral Local Session
         """
         try csrConfig.write(to: cnfURL, atomically: true, encoding: .utf8)
 
@@ -156,7 +156,7 @@ enum TLSIdentityProvider {
 
     private static func generateSelfSignedInMemoryIdentity(ipAddress: String) throws -> EphemeralTLSIdentity {
         let fm = FileManager.default
-        let tempDir = fm.temporaryDirectory.appendingPathComponent("cipherdrop-tls-\(UUID().uuidString)", isDirectory: true)
+        let tempDir = fm.temporaryDirectory.appendingPathComponent("enclavedrop-tls-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: tempDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         defer {
             try? fm.removeItem(at: tempDir)
@@ -179,8 +179,8 @@ enum TLSIdentityProvider {
         prompt = no
 
         [req_distinguished_name]
-        CN = session.cipherdrop.local
-        O = CipherDrop Ephemeral Local Session
+        CN = session.enclavedrop.local
+        O = EnclaveDrop Ephemeral Local Session
 
         [v3_req]
         basicConstraints = critical,CA:FALSE

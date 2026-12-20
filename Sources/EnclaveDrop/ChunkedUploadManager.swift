@@ -136,7 +136,7 @@ final class OpenChunkWriter {
 }
 
 final class ChunkedUploadManager {
-    static let stagingDirectoryName = ".cipherresume"
+    static let stagingDirectoryName = ".enclaveresume"
     static let defaultChunkSize: Int64 = 16 * 1_048_576 // 16 MB
     static let defaultStaleSessionAge: TimeInterval = 24 * 60 * 60 // 24 hours
 

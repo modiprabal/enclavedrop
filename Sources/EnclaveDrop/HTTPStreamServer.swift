@@ -18,8 +18,8 @@ extension HTTPStreamServerDelegate {
 }
 
 final class HTTPStreamServer {
-    private let queue = DispatchQueue(label: "com.cipherdrop.https-server", qos: .userInitiated)
-    private let heavyWorkQueue = DispatchQueue(label: "com.cipherdrop.heavy-io", qos: .userInitiated, attributes: .concurrent)
+    private let queue = DispatchQueue(label: "com.enclavedrop.https-server", qos: .userInitiated)
+    private let heavyWorkQueue = DispatchQueue(label: "com.enclavedrop.heavy-io", qos: .userInitiated, attributes: .concurrent)
     private var listener: NWListener?
     private var activeConnections: [ObjectIdentifier: NWConnection] = [:]
 
@@ -260,7 +260,7 @@ final class HTTPStreamServer {
         guard let items = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil, options: []) else {
             return
         }
-        for item in items where item.lastPathComponent.hasPrefix(".") && item.lastPathComponent.hasSuffix(".cipherpart") {
+        for item in items where item.lastPathComponent.hasPrefix(".") && item.lastPathComponent.hasSuffix(".enclavepart") {
             try? fm.removeItem(at: item)
         }
     }
@@ -545,7 +545,7 @@ final class HTTPStreamServer {
         guard clientIP == expectedIP else {
             return false
         }
-        guard let cookieVal = head.cookies["__Host-cipherdrop_session"] else {
+        guard let cookieVal = head.cookies["__Host-enclavedrop_session"] else {
             return false
         }
         return constantTimeEquals(cookieVal, expectedSecret)
@@ -554,7 +554,7 @@ final class HTTPStreamServer {
     private func isAuthorizedMutation(_ head: HTTPRequestHead, clientIP: String) -> Bool {
         guard isAuthorizedSession(head, clientIP: clientIP),
               let expectedCSRF = approvedCSRFToken,
-              let submittedCSRF = head.headers["x-cipherdrop-csrf"] else {
+              let submittedCSRF = head.headers["x-enclavedrop-csrf"] else {
             return false
         }
         return constantTimeEquals(submittedCSRF, expectedCSRF)
@@ -569,7 +569,7 @@ final class HTTPStreamServer {
             return true
         }
         if let expectedCSRF = approvedCSRFToken,
-           let headerCSRF = head.headers["x-cipherdrop-csrf"],
+           let headerCSRF = head.headers["x-enclavedrop-csrf"],
            constantTimeEquals(headerCSRF, expectedCSRF) {
             return true
         }
@@ -578,7 +578,7 @@ final class HTTPStreamServer {
 
     private func isPendingSession(_ head: HTTPRequestHead, clientIP: String) -> Bool {
         guard let pending = pendingCandidate, pending.clientIP == clientIP,
-              let cookieVal = head.cookies["__Host-cipherdrop_session"] else {
+              let cookieVal = head.cookies["__Host-enclavedrop_session"] else {
             return false
         }
         return constantTimeEquals(cookieVal, pending.sessionCookieSecret)
@@ -745,7 +745,7 @@ final class HTTPStreamServer {
             status: "200 OK",
             contentType: "application/x-x509-ca-cert",
             extraHeaders: [
-                "Content-Disposition": "attachment; filename=\"CipherDrop-Personal-CA.crt\""
+                "Content-Disposition": "attachment; filename=\"EnclaveDrop-Personal-CA.crt\""
             ],
             body: derData,
             closeAfter: false
@@ -869,7 +869,7 @@ final class HTTPStreamServer {
             let cleanLabel = String(rawLabel.prefix(64)).filter { !$0.isNewline && !$0.isASCII || ($0.asciiValue ?? 32) >= 32 }
 
             if let existing = self.pendingCandidate, existing.clientIP == clientIP {
-                let setCookie = "__Host-cipherdrop_session=\(existing.sessionCookieSecret); Path=/; Secure; HttpOnly; SameSite=Strict"
+                let setCookie = "__Host-enclavedrop_session=\(existing.sessionCookieSecret); Path=/; Secure; HttpOnly; SameSite=Strict"
                 self.sendJSON(
                     on: connection,
                     status: "200 OK",
@@ -910,7 +910,7 @@ final class HTTPStreamServer {
             )
             self.delegate?.serverDidReceivePairingRequest(uiRequest)
 
-            let setCookie = "__Host-cipherdrop_session=\(cookieSecret); Path=/; Secure; HttpOnly; SameSite=Strict"
+            let setCookie = "__Host-enclavedrop_session=\(cookieSecret); Path=/; Secure; HttpOnly; SameSite=Strict"
             self.sendJSON(
                 on: connection,
                 status: "200 OK",
@@ -1008,14 +1008,14 @@ final class HTTPStreamServer {
                 self.delegate?.serverDidUpdateClipboard([])
                 self.delegate?.serverDidDisconnectDevice()
             } else if self.isAuthorizedSession(head, clientIP: clientIP) {
-                // Missing X-CipherDrop-CSRF on paired disconnect attempt -> reject cross-origin/cross-port CSRF
-                self.rejectUnauthorized(on: connection, clientIP: clientIP, message: "Missing X-CipherDrop-CSRF header")
+                // Missing X-EnclaveDrop-CSRF on paired disconnect attempt -> reject cross-origin/cross-port CSRF
+                self.rejectUnauthorized(on: connection, clientIP: clientIP, message: "Missing X-EnclaveDrop-CSRF header")
                 return
             }
 
             let headers = [
                 "Clear-Site-Data": "\"cookies\", \"storage\", \"cache\"",
-                "Set-Cookie": "__Host-cipherdrop_session=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict"
+                "Set-Cookie": "__Host-enclavedrop_session=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict"
             ]
             self.sendJSON(
                 on: connection,
@@ -1244,7 +1244,7 @@ final class HTTPStreamServer {
             return
         }
 
-        let rawFilename = head.headers["x-file-name"] ?? "CipherDrop-Upload.bin"
+        let rawFilename = head.headers["x-file-name"] ?? "EnclaveDrop-Upload.bin"
         let cleanFilename = NetworkUtils.sanitizeFilename(rawFilename)
         let baseDir = destinationDirectory
         let currentFolderMode = autoFolderMode
@@ -1258,7 +1258,7 @@ final class HTTPStreamServer {
             return
         }
 
-        let tempPartURL = baseDir.appendingPathComponent(".\(UUID().uuidString).cipherpart")
+        let tempPartURL = baseDir.appendingPathComponent(".\(UUID().uuidString).enclavepart")
         fm.createFile(atPath: tempPartURL.path, contents: nil, attributes: [.posixPermissions: NSNumber(value: Int16(0o600))])
         guard let fileHandle = try? FileHandle(forWritingTo: tempPartURL) else {
             try? fm.removeItem(at: tempPartURL)

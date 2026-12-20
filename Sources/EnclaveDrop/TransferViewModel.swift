@@ -28,24 +28,24 @@ final class TransferViewModel: ObservableObject {
     @Published var destinationFolder: URL
     @Published var autoFolderMode: AutoFolderMode {
         didSet {
-            UserDefaults.standard.set(autoFolderMode.rawValue, forKey: "CipherDropAutoFolderMode")
+            UserDefaults.standard.set(autoFolderMode.rawValue, forKey: "EnclaveDropAutoFolderMode")
             syncMediaPreferences()
         }
     }
     @Published var skipDuplicates: Bool {
         didSet {
-            UserDefaults.standard.set(skipDuplicates, forKey: "CipherDropSkipDuplicates")
+            UserDefaults.standard.set(skipDuplicates, forKey: "EnclaveDropSkipDuplicates")
             syncMediaPreferences()
         }
     }
     @Published var notificationsEnabled: Bool {
         didSet {
-            UserDefaults.standard.set(notificationsEnabled, forKey: "CipherDropNotificationsEnabled")
+            UserDefaults.standard.set(notificationsEnabled, forKey: "EnclaveDropNotificationsEnabled")
         }
     }
     @Published var blockSpotlightIndexing: Bool {
         didSet {
-            UserDefaults.standard.set(blockSpotlightIndexing, forKey: "CipherDropBlockSpotlight")
+            UserDefaults.standard.set(blockSpotlightIndexing, forKey: "EnclaveDropBlockSpotlight")
             syncMediaPreferences()
         }
     }
@@ -80,34 +80,34 @@ final class TransferViewModel: ObservableObject {
     init() {
         let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Downloads")
-        let defaultDest = downloads.appendingPathComponent("CipherDrop", isDirectory: true)
-        if let savedPath = UserDefaults.standard.string(forKey: "CipherDropDestinationPath"), !savedPath.isEmpty {
+        let defaultDest = downloads.appendingPathComponent("EnclaveDrop", isDirectory: true)
+        if let savedPath = UserDefaults.standard.string(forKey: "EnclaveDropDestinationPath"), !savedPath.isEmpty {
             self.destinationFolder = URL(fileURLWithPath: savedPath, isDirectory: true)
         } else {
             self.destinationFolder = defaultDest
         }
 
-        if let savedModeRaw = UserDefaults.standard.string(forKey: "CipherDropAutoFolderMode"),
+        if let savedModeRaw = UserDefaults.standard.string(forKey: "EnclaveDropAutoFolderMode"),
            let parsedMode = AutoFolderMode(rawValue: savedModeRaw) {
             self.autoFolderMode = parsedMode
         } else {
             self.autoFolderMode = .byType
         }
 
-        if UserDefaults.standard.object(forKey: "CipherDropSkipDuplicates") != nil {
-            self.skipDuplicates = UserDefaults.standard.bool(forKey: "CipherDropSkipDuplicates")
+        if UserDefaults.standard.object(forKey: "EnclaveDropSkipDuplicates") != nil {
+            self.skipDuplicates = UserDefaults.standard.bool(forKey: "EnclaveDropSkipDuplicates")
         } else {
             self.skipDuplicates = true
         }
 
-        if UserDefaults.standard.object(forKey: "CipherDropNotificationsEnabled") != nil {
-            self.notificationsEnabled = UserDefaults.standard.bool(forKey: "CipherDropNotificationsEnabled")
+        if UserDefaults.standard.object(forKey: "EnclaveDropNotificationsEnabled") != nil {
+            self.notificationsEnabled = UserDefaults.standard.bool(forKey: "EnclaveDropNotificationsEnabled")
         } else {
             self.notificationsEnabled = true
         }
 
-        if UserDefaults.standard.object(forKey: "CipherDropBlockSpotlight") != nil {
-            self.blockSpotlightIndexing = UserDefaults.standard.bool(forKey: "CipherDropBlockSpotlight")
+        if UserDefaults.standard.object(forKey: "EnclaveDropBlockSpotlight") != nil {
+            self.blockSpotlightIndexing = UserDefaults.standard.bool(forKey: "EnclaveDropBlockSpotlight")
         } else {
             self.blockSpotlightIndexing = true
         }
@@ -307,7 +307,7 @@ final class TransferViewModel: ObservableObject {
 
         if panel.runModal() == .OK, let url = panel.url {
             destinationFolder = url
-            UserDefaults.standard.set(url.path, forKey: "CipherDropDestinationPath")
+            UserDefaults.standard.set(url.path, forKey: "EnclaveDropDestinationPath")
             try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
             server?.updateDestinationDirectory(url)
         }

@@ -2,17 +2,17 @@
 import PackageDescription
 
 let package = Package(
-    name: "CipherDrop",
+    name: "EnclaveDrop",
     platforms: [
         .macOS("15.0")
     ],
     products: [
-        .executable(name: "CipherDrop", targets: ["CipherDrop"])
+        .executable(name: "EnclaveDrop", targets: ["EnclaveDrop"])
     ],
     targets: [
         .executableTarget(
-            name: "CipherDrop",
-            path: "Sources/CipherDrop"
+            name: "EnclaveDrop",
+            path: "Sources/EnclaveDrop"
         )
     ]
 )

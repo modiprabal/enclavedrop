@@ -1,12 +1,12 @@
 name: Feature Request
-description: Suggest an enhancement that fits CipherDrop's 100%-offline, zero-phone-app design
+description: Suggest an enhancement that fits EnclaveDrop's 100%-offline, zero-phone-app design
 title: "[Feature]: "
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        CipherDrop stays **100% offline**, requires **zero phone app or Developer Options**, and uses **zero third-party Swift dependencies**.
+        EnclaveDrop stays **100% offline**, requires **zero phone app or Developer Options**, and uses **zero third-party Swift dependencies**.
   - type: textarea
     id: problem
     attributes:

@@ -2,13 +2,13 @@ import SwiftUI
 import AppKit
 
 @main
-struct CipherDropApp: App {
+struct EnclaveDropApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var vm = TransferViewModel()
     @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
-        Window("CipherDrop", id: "main") {
+        Window("EnclaveDrop", id: "main") {
             MainWindowView(vm: vm)
                 .onAppear {
                     appDelegate.bind(viewModel: vm)
@@ -51,7 +51,7 @@ struct CipherDropApp: App {
                     Divider()
                 }
 
-                Button("Open CipherDrop Window") {
+                Button("Open EnclaveDrop Window") {
                     openWindow(id: "main")
                     NSApp.activate(ignoringOtherApps: true)
                 }
@@ -74,7 +74,7 @@ struct CipherDropApp: App {
 
                 Divider()
 
-                Button("Quit CipherDrop") {
+                Button("Quit EnclaveDrop") {
                     vm.cleanupOnQuit()
                     NSApplication.shared.terminate(nil)
                 }

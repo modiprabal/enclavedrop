@@ -407,7 +407,7 @@ final class DestinationDuplicateIndex: @unchecked Sendable {
             return true
         }
         let lower = name.lowercased()
-        if lower.hasSuffix(".cipherpart") || lower.hasSuffix(".cipherresume") {
+        if lower.hasSuffix(".enclavepart") || lower.hasSuffix(".enclaveresume") {
             return true
         }
         return false

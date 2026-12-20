@@ -182,7 +182,7 @@ func makeSamplePNG(url: URL) throws {
 struct VerifyRunner {
     static func main() throws {
         let fm = FileManager.default
-        let workDir = fm.temporaryDirectory.appendingPathComponent("cipherdrop-sec-audit-\(UUID().uuidString)", isDirectory: true)
+        let workDir = fm.temporaryDirectory.appendingPathComponent("enclavedrop-sec-audit-\(UUID().uuidString)", isDirectory: true)
         let incomingDir = workDir.appendingPathComponent("incoming", isDirectory: true)
         let outgoingDir = workDir.appendingPathComponent("outgoing", isDirectory: true)
         let caTestDir = workDir.appendingPathComponent("private-ca", isDirectory: true)
@@ -379,29 +379,29 @@ struct VerifyRunner {
         assertCondition(csrfToken.count >= 32 && dlToken.count >= 16, "Expected high-entropy CSRF & download capability tokens")
         print("[PASS] 12-14: CSP nonces, mutual 6-digit approval, QR token burn, and session capability issuance verified")
 
-        // [Vector 15 & 16] Cross-Port Same-IP CSRF (Valid Cookie WITHOUT X-CipherDrop-CSRF or ?dl=...) Blocked!
+        // [Vector 15 & 16] Cross-Port Same-IP CSRF (Valid Cookie WITHOUT X-EnclaveDrop-CSRF or ?dl=...) Blocked!
         var noCsrfUpload = URLRequest(url: base.appendingPathComponent("api/upload"))
         noCsrfUpload.httpMethod = "POST"
         noCsrfUpload.httpBody = Data("csrf-attempt".utf8)
         let (_, noCsrfResp) = syncRequest(phoneSession, noCsrfUpload)
-        assertCondition(noCsrfResp.statusCode == 403, "Upload with valid cookie but missing X-CipherDrop-CSRF MUST return 403")
+        assertCondition(noCsrfResp.statusCode == 403, "Upload with valid cookie but missing X-EnclaveDrop-CSRF MUST return 403")
 
         let (_, noDlCapResp) = syncRequest(phoneSession, URLRequest(url: base.appendingPathComponent("api/download/vid-1")))
         assertCondition(noDlCapResp.statusCode == 403, "Download with valid cookie but missing ?dl= capability token MUST return 403")
-        print("[PASS] 15-16: Cross-port cookie-only upload (missing X-CipherDrop-CSRF) and download (missing ?dl= token) blocked with 403")
+        print("[PASS] 15-16: Cross-port cookie-only upload (missing X-EnclaveDrop-CSRF) and download (missing ?dl= token) blocked with 403")
 
         // [Vector 17] Tampered SHA-256 Upload Rejected (422) & Zero Orphan Temp Files
         var corruptUpload = URLRequest(url: base.appendingPathComponent("api/upload"))
         corruptUpload.httpMethod = "POST"
-        corruptUpload.setValue(csrfToken, forHTTPHeaderField: "X-CipherDrop-CSRF")
+        corruptUpload.setValue(csrfToken, forHTTPHeaderField: "X-EnclaveDrop-CSRF")
         corruptUpload.setValue("tampered.pdf", forHTTPHeaderField: "X-File-Name")
         corruptUpload.setValue(String(repeating: "0", count: 64), forHTTPHeaderField: "X-File-SHA256")
         corruptUpload.httpBody = Data("classified-payload".utf8)
         let (_, corruptResp) = syncRequest(phoneSession, corruptUpload)
         assertCondition(corruptResp.statusCode == 422, "Tampered SHA-256 upload must return 422")
-        let strayParts = (try fm.contentsOfDirectory(atPath: incomingDir.path)).filter { $0.hasSuffix(".cipherpart") }
-        assertCondition(strayParts.isEmpty, "Zero .cipherpart residue allowed after failed SHA-256 check")
-        print("[PASS] 17: Tampered SHA-256 upload rejected with 422 and zero .cipherpart disk residue")
+        let strayParts = (try fm.contentsOfDirectory(atPath: incomingDir.path)).filter { $0.hasSuffix(".enclavepart") }
+        assertCondition(strayParts.isEmpty, "Zero .enclavepart residue allowed after failed SHA-256 check")
+        print("[PASS] 17: Tampered SHA-256 upload rejected with 422 and zero .enclavepart disk residue")
 
         // [Vector 18, 19, 20] Path Traversal + Unicode BiDi RLO Stripping + Strict 0600 File & 0700 Folder Permissions + Spotlight Block
         assertCondition(fm.fileExists(atPath: incomingDir.appendingPathComponent(".metadata_never_index").path), "Spotlight .metadata_never_index marker missing in vault")
@@ -410,7 +410,7 @@ struct VerifyRunner {
         let rawPayload = Data((0..<150_000).map { UInt8(($0 * 19 + 3) & 0xFF) })
         var rawReq = URLRequest(url: base.appendingPathComponent("api/upload"))
         rawReq.httpMethod = "POST"
-        rawReq.setValue(csrfToken, forHTTPHeaderField: "X-CipherDrop-CSRF")
+        rawReq.setValue(csrfToken, forHTTPHeaderField: "X-EnclaveDrop-CSRF")
         // Include both path traversal AND Unicode U+202E Right-to-Left Override spoofing char!
         let spoofedName = "../../Classified_\u{202E}gnd.dng"
         rawReq.setValue(spoofedName.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed), forHTTPHeaderField: "X-File-Name")
@@ -433,7 +433,7 @@ struct VerifyRunner {
 
         var initReq = URLRequest(url: base.appendingPathComponent("api/upload/init"))
         initReq.httpMethod = "POST"
-        initReq.setValue(csrfToken, forHTTPHeaderField: "X-CipherDrop-CSRF")
+        initReq.setValue(csrfToken, forHTTPHeaderField: "X-EnclaveDrop-CSRF")
         initReq.setValue("application/json", forHTTPHeaderField: "Content-Type")
         initReq.httpBody = try JSONSerialization.data(withJSONObject: ["filename": "Board_8K.mp4", "totalBytes": videoPayload.count, "clientKey": "99"])
         let (initData, initResp) = syncRequest(phoneSession, initReq)
@@ -443,7 +443,7 @@ struct VerifyRunner {
         for (s, e) in [(0, 524_288), (524_288, 1_048_576), (1_048_576, 1_100_000)] {
             var cReq = URLRequest(url: base.appendingPathComponent("api/upload/chunk"))
             cReq.httpMethod = "POST"
-            cReq.setValue(csrfToken, forHTTPHeaderField: "X-CipherDrop-CSRF")
+            cReq.setValue(csrfToken, forHTTPHeaderField: "X-EnclaveDrop-CSRF")
             cReq.setValue(uploadId, forHTTPHeaderField: "X-Upload-Id")
             cReq.setValue("\(s)", forHTTPHeaderField: "X-Chunk-Offset")
             cReq.httpBody = videoPayload.subdata(in: s..<e)
@@ -453,7 +453,7 @@ struct VerifyRunner {
 
         var compReq = URLRequest(url: base.appendingPathComponent("api/upload/complete"))
         compReq.httpMethod = "POST"
-        compReq.setValue(csrfToken, forHTTPHeaderField: "X-CipherDrop-CSRF")
+        compReq.setValue(csrfToken, forHTTPHeaderField: "X-EnclaveDrop-CSRF")
         compReq.setValue("application/json", forHTTPHeaderField: "Content-Type")
         compReq.httpBody = try JSONSerialization.data(withJSONObject: ["uploadId": uploadId, "sha256": videoSHA])
         let (_, compResp) = syncRequest(phoneSession, compReq)
@@ -474,7 +474,7 @@ struct VerifyRunner {
 
         var discReq = URLRequest(url: base.appendingPathComponent("api/disconnect"))
         discReq.httpMethod = "POST"
-        discReq.setValue(csrfToken, forHTTPHeaderField: "X-CipherDrop-CSRF")
+        discReq.setValue(csrfToken, forHTTPHeaderField: "X-EnclaveDrop-CSRF")
         discReq.setValue("application/json", forHTTPHeaderField: "Content-Type")
         discReq.httpBody = Data("{}".utf8)
         let (_, discResp) = syncRequest(phoneSession, discReq)
@@ -488,8 +488,8 @@ struct VerifyRunner {
 
         // [Vector 25] Zero macOS Keychain Pollution Audit
         server.stop()
-        let (_, kcOut, _) = runCLI("/usr/bin/security", ["find-certificate", "-a", "-c", "cipherdrop.local"])
-        assertCondition(!kcOut.lowercased().contains("cipherdrop.local"), "Ephemeral TLS certificates MUST NOT be persisted in macOS Keychain")
+        let (_, kcOut, _) = runCLI("/usr/bin/security", ["find-certificate", "-a", "-c", "enclavedrop.local"])
+        assertCondition(!kcOut.lowercased().contains("enclavedrop.local"), "Ephemeral TLS certificates MUST NOT be persisted in macOS Keychain")
         print("[PASS] 25: Confirmed zero ephemeral TLS certificates leaked into macOS Keychain")
 
         print("\nALL 25 CLASSIFIED-GRADE SECURITY & CRYPTOGRAPHIC AUDIT VECTORS PASSED!")
