@@ -14,10 +14,7 @@ final class TransferViewModel: ObservableObject {
     @Published var interfaces: [NetworkInterfaceInfo] = []
     @Published var selectedInterface: NetworkInterfaceInfo?
     @Published var serverState: ServerState = .stopped
-    @Published var tlsFingerprint: String = ""
-    @Published var signedByPrivateCA: Bool = false
-    @Published var privateCAStatus: PrivateCAStatus
-    @Published var caErrorMessage: String?
+    @Published var opticalKeyFingerprint: String = ""
 
     @Published var pairingURL: String = ""
     @Published var qrImage: NSImage?
@@ -66,6 +63,7 @@ final class TransferViewModel: ObservableObject {
     private var server: HTTPStreamServer?
     private var delegateBridge: ServerDelegateBridge?
     private var currentQRSecret: String = ""
+    private var currentOpticalCipher = OpticalKeyCipher()
     private var idleTimer: Timer?
     private var lastActivityAt: Date = Date()
     private let idleTimeoutSeconds: TimeInterval = 15 * 60
@@ -112,8 +110,6 @@ final class TransferViewModel: ObservableObject {
             self.blockSpotlightIndexing = true
         }
 
-        self.privateCAStatus = PrivateRootCAManager.status()
-
         MacNotificationService.shared.configureIfBundledApp()
         refreshNetworkInterfaces()
         startIdleWatchdog()
@@ -150,14 +146,15 @@ final class TransferViewModel: ObservableObject {
         stopSession()
         serverState = .starting
         lastActivityAt = Date()
-        privateCAStatus = PrivateRootCAManager.status()
 
         try? FileManager.default.createDirectory(at: destinationFolder, withIntermediateDirectories: true)
         currentQRSecret = NetworkUtils.randomURLSafeToken(byteCount: 32)
+        currentOpticalCipher = OpticalKeyCipher()
 
         let srv = HTTPStreamServer(
             destinationDirectory: destinationFolder,
             qrPairingSecret: currentQRSecret,
+            opticalCipher: currentOpticalCipher,
             mobileHTMLTemplate: MobileWebUI.htmlTemplate
         )
         let bridge = ServerDelegateBridge(viewModel: self)
@@ -178,8 +175,7 @@ final class TransferViewModel: ObservableObject {
         server = nil
         delegateBridge = nil
         serverState = .stopped
-        tlsFingerprint = ""
-        signedByPrivateCA = false
+        opticalKeyFingerprint = ""
         pairingURL = ""
         qrImage = nil
         pendingPairing = nil
@@ -199,7 +195,9 @@ final class TransferViewModel: ObservableObject {
         pairedSession = nil
         clipboardMessages = []
         currentQRSecret = NetworkUtils.randomURLSafeToken(byteCount: 32)
-        server?.rotatePairingSecret(currentQRSecret)
+        currentOpticalCipher = OpticalKeyCipher()
+        opticalKeyFingerprint = currentOpticalCipher.keyFingerprintSHA256
+        server?.rotateSessionKeys(newPairingSecret: currentQRSecret, newOpticalCipher: currentOpticalCipher)
         if case .listening(let port) = serverState {
             rebuildPairingQR(port: port)
         } else {
@@ -222,39 +220,6 @@ final class TransferViewModel: ObservableObject {
         guard let req = pendingPairing else { return }
         server?.rejectPendingPairing(candidateId: req.candidateId)
         pendingPairing = nil
-    }
-
-    // MARK: - Personal Local Root CA Management
-
-    func enableOrRotatePersonalCA() {
-        caErrorMessage = nil
-        do {
-            privateCAStatus = try PrivateRootCAManager.generateOrRotateCA()
-            if case .listening = serverState {
-                startSession()
-            }
-        } catch {
-            caErrorMessage = error.localizedDescription
-        }
-    }
-
-    func disablePersonalCA() {
-        caErrorMessage = nil
-        do {
-            try PrivateRootCAManager.removeCA()
-            privateCAStatus = PrivateRootCAManager.status()
-            if case .listening = serverState {
-                startSession()
-            }
-        } catch {
-            caErrorMessage = error.localizedDescription
-        }
-    }
-
-    func revealPersonalCACertificate() {
-        if let url = privateCAStatus.crtFileURL {
-            revealFileInFinder(url)
-        }
     }
 
     // MARK: - Two-Way Encrypted RAM Clipboard
@@ -421,7 +386,7 @@ final class TransferViewModel: ObservableObject {
 
     private func rebuildPairingQR(port: UInt16) {
         guard let iface = selectedInterface else { return }
-        let urlString = "https://\(iface.address):\(port)/#pair=\(currentQRSecret)"
+        let urlString = "http://\(iface.address):\(port)/#pair=\(currentQRSecret)&okey=\(currentOpticalCipher.base64URLKey)"
         pairingURL = urlString
         qrImage = QRCodeGenerator.makeImage(from: urlString, scale: 9)
     }
@@ -445,10 +410,9 @@ final class TransferViewModel: ObservableObject {
 
     // MARK: - Callbacks from Server
 
-    fileprivate func handleServerStarted(port: UInt16, fingerprint: String, signedByPrivateCA: Bool) {
+    fileprivate func handleServerStarted(port: UInt16, keyFingerprint: String) {
         serverState = .listening(port: port)
-        tlsFingerprint = fingerprint
-        self.signedByPrivateCA = signedByPrivateCA
+        opticalKeyFingerprint = keyFingerprint
         rebuildPairingQR(port: port)
     }
 
@@ -537,9 +501,9 @@ private final class ServerDelegateBridge: HTTPStreamServerDelegate {
         self.viewModel = viewModel
     }
 
-    func serverDidStart(port: UInt16, fingerprint: String, signedByPrivateCA: Bool) {
+    func serverDidStart(port: UInt16, keyFingerprint: String) {
         Task { @MainActor [weak viewModel] in
-            viewModel?.handleServerStarted(port: port, fingerprint: fingerprint, signedByPrivateCA: signedByPrivateCA)
+            viewModel?.handleServerStarted(port: port, keyFingerprint: keyFingerprint)
         }
     }
 

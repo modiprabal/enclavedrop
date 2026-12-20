@@ -12,14 +12,15 @@ EnclaveDrop is built around a few strict engineering and security invariants. Pl
    - Running `strings dist/EnclaveDrop.app/Contents/MacOS/EnclaveDrop | grep -E "https?://[a-zA-Z0-9]" | grep -v "w3.org/2000/svg"` must always output zero matches.
 
 2. **Zero Third-Party Swift Package Dependencies:**
-   - EnclaveDrop compiles exclusively against Apple's first-party system frameworks (`SwiftUI`, `AppKit`, `Network`, `Security`, `CryptoKit`, `AVFoundation`, `CoreImage`, `ImageIO`, `UserNotifications`) and standard macOS system tools (`/usr/bin/openssl`, `/usr/bin/ditto`, `/usr/bin/iconutil`).
+   - EnclaveDrop compiles exclusively against Apple's first-party system frameworks (`SwiftUI`, `AppKit`, `Network`, `Security`, `CryptoKit`, `AVFoundation`, `CoreImage`, `ImageIO`, `UserNotifications`) and standard macOS system tools (`/usr/bin/ditto`, `/usr/bin/iconutil`).
    - Keeping the dependency tree at zero prevents supply-chain attacks and keeps the native binary around ~1.1 MB.
 
-3. **Zero Phone Setup / Banking-App Compatibility:**
-   - Never require users to enable Android *Developer Options*, *USB Debugging*, or *ADB*, and never require a companion APK on the mobile device.
+3. **Zero Phone Setup / 100% Banking & UPI App Compatibility:**
+   - Never require users to enable Android *Developer Options*, *USB Debugging*, or *ADB*.
+   - Never require users to install custom CA `.crt` certificates on their phone (which trigger RASP anti-MITM blocks in banking and UPI apps), and never require a companion APK.
 
 4. **Classified-Grade Security Invariants:**
-   - Strict TLS 1.3 only (no TLS 1.2 fallback).
+   - Optical-Key 256-bit `ChaCha20-Poly1305` (RFC 8439 AEAD) end-to-end encryption with domain-separated AAD on all payloads; the master key must travel strictly via the optical QR `#` fragment and never over Wi-Fi.
    - Single-interface socket binding (`NWParameters.requiredLocalEndpoint`).
    - Mutual 6-digit verification + single-use QR token burn + `X-EnclaveDrop-CSRF` & `?dl=` capability enforcement.
    - Owner-only `0600` POSIX permissions on all saved incoming files and `0700` on vault directories.
@@ -42,8 +43,7 @@ Every pull request must pass all 25 vectors in `scripts/verify_server.swift`:
 ```bash
 TMPBIN="$(mktemp)" && swiftc -O -parse-as-library \
   Sources/EnclaveDrop/NetworkUtils.swift \
-  Sources/EnclaveDrop/PrivateRootCAManager.swift \
-  Sources/EnclaveDrop/TLSIdentityProvider.swift \
+  Sources/EnclaveDrop/OpticalKeyCipher.swift \
   Sources/EnclaveDrop/TransferModels.swift \
   Sources/EnclaveDrop/ClipboardVault.swift \
   Sources/EnclaveDrop/ZipArchiveService.swift \

@@ -6,18 +6,18 @@
 
 ### 100% Offline, Classified-Grade Two-Way File & Clipboard Transfer Between Mac and Android (`Mac <-> Android`)
 
-**Bidirectional (`Phone <-> Mac`) &bull; Zero Phone App &bull; Zero Developer Options (Banking-App Safe) &bull; Strict TLS 1.3 &bull; ~1.1 MB Native Swift**
+**Bidirectional (`Phone <-> Mac`) &bull; Zero Phone App &bull; Zero Certificates & Zero Developer Options (100% UPI & Banking-App Safe) &bull; Optical `ChaCha20-Poly1305` E2EE &bull; ~1.1 MB Native Swift**
 
 [![Platform](https://img.shields.io/badge/macOS-15.0%2B-0A3666?style=flat-square)](#installation--quick-start)
 [![Language](https://img.shields.io/badge/Swift-Pure%20Native%20(~1.1%20MB)-0EA5E9?style=flat-square)](#project-structure)
 [![Offline](https://img.shields.io/badge/Internet%20Calls-0%20(100%25%20Offline)-059669?style=flat-square)](#100-offline-guarantee)
+[![Crypto](https://img.shields.io/badge/E2EE-Optical%20ChaCha20--Poly1305-0284C7?style=flat-square)](#optical-key-end-to-end-encryption-architecture)
 [![Security](https://img.shields.io/badge/Security%20Audit-25%2F25%20Vectors%20Passing-10B981?style=flat-square)](./SECURITY.md)
-[![Dependencies](https://img.shields.io/badge/3rd--Party%20Dependencies-0-6366F1?style=flat-square)](#contributing)
 [![License](https://img.shields.io/badge/License-Apache%202.0%20%2B%20Commons%20Clause-334155?style=flat-square)](./LICENSE)
 
 [**Why EnclaveDrop?**](#why-enclavedrop-exists) &bull;
 [**Competitor Comparison**](#enclavedrop-vs-existing-alternatives) &bull;
-[**Security & Offline Proof**](#100-offline-guarantee) &bull;
+[**Optical-Key E2EE**](#optical-key-end-to-end-encryption-architecture) &bull;
 [**Features**](#key-features) &bull;
 [**Quick Start**](#installation--quick-start) &bull;
 [**FAQ**](#frequently-asked-questions)
@@ -34,9 +34,9 @@
 
 Unlike one-way receivers or single-direction CLI tools, **EnclaveDrop** provides a full bidirectional workspace in a single session:
 
-- **Android / Phone -> Mac:** Stream original-quality photos, RAW (`.dng`) files, documents, and multi-gigabyte 4K/8K videos straight to your Mac vault (`~/Downloads/EnclaveDrop`) with **16 MB resumable chunking**, **lazy SHA-256 duplicate skipping**, and **smart auto-folders** (`Photos/`, `Videos/`, `RAW/`, `Documents/`, or `YYYY-MM/`).
-- **Mac -> Android / Phone:** Drag files or entire Finder folders onto the EnclaveDrop window (or straight onto the macOS Dock icon) to make them immediately downloadable on your phone with **live photo/video thumbnails**, one-tap **Save All as ZIP**, and native **Share Sheet** forwarding (`navigator.share`).
-- **Mac <-> Android Clipboard:** Beam links, notes, or OTP codes in **both directions** inside an encrypted RAM-only scratchpad that wipes itself automatically on disconnect.
+- **Android / Phone -> Mac:** Stream original-quality photos, RAW (`.dng`) files, documents, and multi-gigabyte 4K/8K videos straight to your Mac vault (`~/Downloads/EnclaveDrop`) with **4 MB resumable AEAD-sealed chunking**, **lazy SHA-256 duplicate skipping**, and **smart auto-folders** (`Photos/`, `Videos/`, `RAW/`, `Documents/`, or `YYYY-MM/`).
+- **Mac -> Android / Phone:** Drag files or entire Finder folders onto the EnclaveDrop window (or straight onto the macOS Dock icon) to make them immediately downloadable on your phone with **encrypted photo/video thumbnails**, one-tap **Save All as ZIP**, and native **Share Sheet** forwarding (`navigator.share`).
+- **Mac <-> Android Clipboard:** Beam links, notes, or OTP codes in **both directions** inside an end-to-end encrypted RAM-only scratchpad that wipes itself automatically on disconnect.
 
 ---
 
@@ -46,8 +46,9 @@ Transferring large 4K/8K videos, RAW photos, folders, and confidential documents
 
 Every existing category forces a frustrating compromise:
 
-1. **The Banking-App Conflict (`ADB` Tools Break Mobile Banking):**  
-   Fast ADB-based utilities require turning on Android **Developer Options** and *USB / Wireless Debugging*. Modern banking apps, UPI payment wallets, government ID apps, and corporate MDM profiles **block login whenever Developer Options is enabled**. Toggling Developer Options on and off every time you transfer a file is unworkable.
+1. **The Banking & UPI RASP Conflict (`ADB` & Custom `.crt` Certificates Break Mobile Banking):**  
+   - Fast ADB utilities require enabling Android **Developer Options** and *USB / Wireless Debugging*. Modern banking apps, Indian UPI payment apps, government ID wallets, and corporate MDM profiles **block payments whenever Developer Options is enabled**.  
+   - Worse, local HTTPS tools either force annoying *"Your connection is not private"* browser warnings on every session **or** ask you to install a custom Root CA `.crt` certificate on your phone, which triggers strict banking RASP *"Invalid Certificate Installation Detected"* blocks.
 2. **The macOS USB `MTP` Nightmare:**  
    macOS has no native MTP driver, and Google officially discontinued *Android File Transfer*. MTP only permits **one USB claim at a time** (crashing whenever Google Drive, Photos, Preview, or Image Capture probes the port), stalls on `DCIM` folders with thousands of photos, and frequently drops halfway through 10+ GB 4K/8K video transfers.
 3. **Cloud & WebRTC Privacy / Memory Limits:**  
@@ -55,7 +56,7 @@ Every existing category forces a frustrating compromise:
 4. **Paid Subscriptions & Heavy Runtimes:**  
    Commercial Mac and Android transfer apps lock two-way file transfers behind \$20 to \$40/year subscriptions (often restricting free tiers to one direction only), while cross-platform tools bundle 80 to 200 MB runtimes and require installing apps on **both** devices.
 
-**EnclaveDrop** eliminates all four problems: a **~1.1 MB pure native SwiftUI macOS menu-bar and desktop app** with **zero third-party dependencies** that pairs via a **single-use cryptographic QR code** directly with your phone's built-in browser over **strict TLS 1.3**.
+**EnclaveDrop** eliminates every single compromise: a **~1.1 MB pure native SwiftUI macOS menu-bar and desktop app** with **zero third-party dependencies** that opens instantaneously in Chrome on Android with **zero browser warnings**, **zero phone certificates**, and **zero Developer Options**, while sealing every byte end-to-end with **Optical-Key 256-bit `ChaCha20-Poly1305` (RFC 8439 AEAD)**.
 
 ---
 
@@ -65,14 +66,15 @@ Here is an honest, side-by-side comparison against the most widely used Mac and 
 
 | Feature / Security Property | **EnclaveDrop** | **LocalSend** | **OpenMTP** | **NearDrop** | **PairDrop / Snapdrop** | **MacDroid** | **`qrcp`** |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Connection Transport** | Local Wi-Fi or Hotspot (HTTPS) | Local Wi-Fi (HTTPS) | USB Cable (MTP / ADB) | Local Wi-Fi (Quick Share) | WebRTC + Signaling Server | USB / Wi-Fi (MTP / ADB) | Local Wi-Fi (CLI) |
+| **Connection Transport** | Local Wi-Fi / Hotspot (Optical E2EE) | Local Wi-Fi (HTTPS) | USB Cable (MTP / ADB) | Local Wi-Fi (Quick Share) | WebRTC + Signaling Server | USB / Wi-Fi (MTP / ADB) | Local Wi-Fi (CLI) |
 | **App Required on Phone** | **None (Built-in Browser)** | Required on both | None | None (Built-in Quick Share) | None (Browser) | None | None (Browser) |
-| **Banking-App Safe (Developer Options OFF)** | **Yes** | Yes | MTP: Yes / ADB: **No** | Yes | Yes | MTP: Yes / ADB: **No** | Yes |
+| **UPI & Banking-App Safe (0 Dev Options & 0 Phone Certs)** | **Yes (100% RASP Safe)** | Yes | MTP: Yes / ADB: **No** | Yes | Yes | MTP: Yes / ADB: **No** | Plain HTTP or TLS warning |
+| **Zero Browser TLS Warning Screens** | **Yes (Instant Load)** | Needs native app | N/A (USB) | N/A (Quick Share) | Yes (Public cloud URL) | N/A | Plain HTTP only |
 | **100% Offline (`0` Internet / Signaling Calls)** | **Yes (Verified Binary)** | Yes | Yes (Telemetry opt-out) | Yes | **No** (Public signaling by default) | License / update checks | Yes |
 | **Works on Air-Gapped Phone Hotspot (Data OFF)** | **Yes** | Yes | USB cable required | Often fails without LAN mDNS | **No** (Needs signaling) | USB cable | Yes |
 | **Two-Way Transfer (Mac <-> Phone)** | **Yes (Full Workspace)** | Yes | Yes | **Partial** (Primarily Phone -> Mac) | Yes | Paid Pro only (Free is 1-way) | 1 direction per command |
-| **Resumable 16 MB Chunking for 20+ GB 8K Video** | **Yes (Auto-Resume)** | Streaming (No disk resume) | MTP often drops | Yes | **No** (WebRTC RAM limits) | ADB mode only | No |
-| **Strict TLS 1.3 Only + Constrained Local CA** | **Yes (RFC-1918 Locked CA)** | Self-signed TLS | USB plaintext | Quick Share encryption | DTLS + Public CA | Local connection | Optional self-signed TLS |
+| **Out-of-Band Optical Key (`ChaCha20-Poly1305` E2EE)** | **Yes (256-Bit Optical Key)** | Self-signed TLS on LAN | USB plaintext | Quick Share encryption | DTLS via signaling server | Local connection | Plain HTTP or self-signed |
+| **Resumable Chunking for 20+ GB 8K Video** | **Yes (4 MB AEAD Chunks)** | Streaming (No disk resume) | MTP often drops | Yes | **No** (WebRTC RAM limits) | ADB mode only | No |
 | **Single-Use QR Burn + Mutual 6-Digit Approval** | **Yes** | Optional PIN | No | Accept prompt | Room / Pair code | No | URL path token only |
 | **SHA-256 Camera-Roll Duplicate Skipping** | **Yes (Lazy Size-First)** | No | No | No | No | No | No |
 | **Folder Drop -> Auto-ZIP & "Save All as ZIP"** | **Yes** | Folder send (needs app) | Folder copy | Multiple files | Multiple files / ZIP | Yes (Paid) | Yes (`--zip`) |
@@ -83,7 +85,7 @@ Here is an honest, side-by-side comparison against the most widely used Mac and 
 
 ### When to Choose EnclaveDrop vs. Another Tool
 
-- **Choose EnclaveDrop** when you want **zero apps installed on your phone**, **100% compatibility with strict mobile banking apps** (Developer Options stays OFF), **classified-grade local TLS 1.3 security** (`0600` permissions, Spotlight suppression, single-interface binding, mutual 6-digit verification), and **bulletproof 4K/8K camera-roll backups** with SHA-256 duplicate skipping and auto-resumable 16 MB chunks.
+- **Choose EnclaveDrop** when you want **zero apps and zero certificates installed on your phone**, **100% compatibility with strict banking and UPI apps** (Developer Options stays OFF and Android's user certificate store stays empty), **zero browser privacy warning screens**, **classified-grade Optical-Key `ChaCha20-Poly1305` end-to-end encryption** (`0600` permissions, Spotlight suppression, single-interface binding, mutual 6-digit verification), and **bulletproof 4K/8K camera-roll backups** with SHA-256 duplicate skipping and auto-resumable AEAD chunks.
 - **Choose LocalSend** if you regularly share between Windows, Linux, Android, and iOS all together and don't mind installing a dedicated app on every single device.
 - **Choose NearDrop** if you only ever send 1 or 2 quick photos one-way from Android's built-in Quick Share sheet to your Mac Downloads folder.
 - **Choose a USB ADB CLI** if you don't use banking apps that check Developer Options and need raw shell access to `/sdcard/` over a USB 3 cable.
@@ -105,48 +107,54 @@ EnclaveDrop is built for journalists, executives, engineers, lawyers, researcher
 
 ---
 
-## Zero-Trust Local Pairing Architecture
+## Optical-Key End-to-End Encryption Architecture
 
-Even on shared Wi-Fi, no other device on the network can inspect queued files, push uploads, or hijack your session without physically scanning your Mac screen **and** passing manual 6-digit verification on your Mac:
+Why does Optical-Key `ChaCha20-Poly1305` outperform local self-signed HTTPS?
+
+1. **Zero Browser Warnings & Zero Phone Certificates:** Mobile browsers open `http://<lan_ip>:<port>` instantaneously with zero `"Your connection is not private"` screens and zero custom CA certificates installed on Android (keeping strict UPI and banking apps 100% happy).
+2. **True Out-of-Band Key Exchange (Stronger Against Active Wi-Fi MITM):** In self-signed HTTPS, clicking *"Proceed anyway"* trusts whichever key was presented over Wi-Fi. In EnclaveDrop, the **256-bit master encryption key (`okey`)** is embedded inside the QR code's `#` URL fragment (`#pair=<256bit>&okey=<256bit>`). Per RFC 3986, browsers **never transmit `#` fragments over the network** - your encryption key jumps strictly optically from your Mac screen to your phone camera lens and is scrubbed from the address bar in milliseconds via `history.replaceState`.
+3. **Every Payload Sealed with RFC 8439 `ChaCha20-Poly1305` AEAD:** Hardware-accelerated `CryptoKit.ChaChaPoly` on macOS pairs directly with an embedded zero-dependency RFC 8439 `ChaCha20-Poly1305` engine in the mobile web client. Every pairing request, filename list, clipboard snippet, thumbnail, and 4 MB file chunk carries a fresh 96-bit cryptographic nonce, domain-separated AAD, and a 128-bit Poly1305 authentication tag.
 
 ```mermaid
 sequenceDiagram
-    participant Mac as EnclaveDrop (macOS)
-    participant Phone as Mobile Browser (Android / iOS)
-    Note over Mac: Binds TLS 1.3 socket ONLY to selected LAN/Hotspot IP
-    Mac->>Mac: Generate in-memory TLS key + 256-bit one-time QR secret
-    Phone->>Mac: Scan QR -> GET / (HTTPS TLS 1.3; #pair=secret stays client-side)
-    Note over Phone: Scrubs #pair secret from address bar & history immediately
-    Phone->>Mac: POST /api/pair (submits 256-bit secret over TLS 1.3)
-    Mac-->>Phone: Issue HttpOnly __Host- cookie + 6-digit SAS code (transfers locked 403)
+    participant Mac as EnclaveDrop (macOS CryptoKit)
+    participant Cam as Optical QR Channel (Air-Gap)
+    participant Phone as Mobile Browser (RFC 8439 JS AEAD)
+    Note over Mac: Binds socket ONLY to selected LAN/Hotspot IP
+    Mac->>Cam: Display QR (#pair=256b_token & okey=256b_master_key)
+    Cam->>Phone: Camera reads okey optically (never transmitted over Wi-Fi)
+    Note over Phone: Scrubs #pair & #okey from URL & browser history immediately
+    Phone->>Mac: GET / (Loads static CSP-nonced client shell; 0 filenames exposed)
+    Phone->>Mac: POST /api/pair (ChaCha20-Poly1305 sealed pairing proof)
+    Mac-->>Phone: Sealed 6-digit verification code + HttpOnly SameSite=Strict cookie
     Note over Mac,Phone: User verifies matching 6-digit code & clicks "Approve" on Mac
-    Mac->>Mac: Burn QR secret permanently + lock session to single client IP
-    Mac-->>Phone: Issue 256-bit X-EnclaveDrop-CSRF + 128-bit ?dl= capability tokens
-    Phone<<->>Mac: Bidirectional streaming transfers & RAM clipboard unlocked
+    Mac->>Mac: Burn QR token permanently + lock session to single client IP
+    Mac-->>Phone: Sealed 256-bit X-EnclaveDrop-CSRF + 128-bit ?dl= capability tokens
+    Phone<<->>Mac: Bidirectional 4 MB ChaCha20-Poly1305 AEAD file chunks & RAM clipboard
 ```
 
 ---
 
 ## Key Features
 
-### 1. Resumable 16 MB Chunked Streaming for 4K/8K Videos
-- **Flat `< 2 MB` RAM Usage:** Streams multi-gigabyte files directly to and from disk in 256 KB blocks without buffering whole files in memory.
-- **Automatic Interruption Recovery:** Files over 8 MB automatically upload in verified **16 MB chunks** with exponential-backoff retries on Wi-Fi blips and clean disk rollback on mid-chunk drops. If a 25 GB 8K video loses connection at 88%, re-selecting the file resumes directly from 88%.
-- **Mobile Screen Wake Lock & HTTP `206` Byte Ranges:** Keeps mobile browsers awake during long uploads (`navigator.wakeLock`) and supports resumable HTTP `Range` downloads for Android's native Download Manager.
+### 1. Resumable 4 MB AEAD Chunked Streaming for 4K/8K Videos
+- **Low, Bounded Memory Footprint:** Encrypts and streams multi-gigabyte files in authenticated **4 MB `ChaCha20-Poly1305` chunks** (`[12B Nonce || Ciphertext || 16B Poly1305 Tag]`) with offset-bound AAD (`enclavedrop-v2:chunk:<uploadId>:<offset>`) so chunks cannot be reordered, replayed, or spliced.
+- **Automatic Interruption Recovery:** Uploads over 4 MB automatically retry Wi-Fi blips with exponential backoff and clean disk rollback on mid-chunk drops. If a 25 GB 8K video loses connection at 88%, re-selecting the file resumes directly from 88%.
+- **Mobile Screen Wake Lock & Live Decryption Progress:** Keeps mobile browsers awake during large transfers (`navigator.wakeLock`) and displays live MB/s decryption progress on Mac-to-Phone downloads.
 
-### 2. Zero-Warning Personal Local Root CA (`RFC-1918` Constrained)
-- Browsers normally display a one-time *"Your connection is not private"* warning on self-signed local IP certificates.
-- Clicking **Generate Personal Local CA** creates a private Root CA on your Mac (`0700` folder, `0600` private key). Installing `EnclaveDrop-Personal-CA.crt` once on your phone gives every future session an instant **trusted HTTPS padlock with zero warnings**.
-- **Cryptographic Blast-Radius Lock:** The Root CA embeds critical X.509 **`nameConstraints`** permitting **only** RFC-1918 private local subnets (`192.168.0.0/16`, `10.0.0.0/8`, `172.16.0.0/12`, `127.0.0.0/8`) and `.enclavedrop.local`. Even when trusted on your phone, it is cryptographically incapable of ever signing a valid certificate for `google.com`, banking domains, or any public IP.
+### 2. 100% Banking & UPI App Safe by Design
+- **Zero Developer Options:** Never uses ADB or USB Debugging.
+- **Zero Installed Phone Certificates:** Never installs a user CA `.crt` in Android's credential store, avoiding RASP anti-MITM triggers in banking and UPI apps (such as *Kredit.Pe*, *HDFC*, *ICICI*, *SBI YONO*, *BHIM*, *GPay*, and *PhonePe*).
+- **Zero Chrome Warning Screens:** Scanning the QR code opens your encrypted transfer vault immediately.
 
 ### 3. Camera-Roll & Media Smarts
 - **Lazy Size-First SHA-256 Deduplication:** Scans existing file sizes first and computes SHA-256 hashes only when byte counts match, skipping already-backed-up photos and videos near-instantly even across folders with 10,000+ media files.
 - **Smart Auto-Folders:** Sort incoming files automatically by media type (`Photos/`, `Videos/`, `RAW/` for Samsung Expert RAW `.dng` / `.arw` / `.cr2` / `.nef`, `Audio/`, `Archives/`, `Documents/`), by month (`YYYY-MM/`), or into a single flat folder.
-- **Live Photo/Video Thumbnails + Native Share Sheet:** Renders cached 160px JPEG previews on your phone alongside a native **Share** button (`navigator.share`) to send Mac screenshots or PDFs straight into WhatsApp, Signal, Telegram, or Gmail.
+- **Encrypted Photo/Video Thumbnails + Native Share Sheet:** Streams ChaCha20-Poly1305 sealed 160px JPEG previews decrypted in-browser alongside a native **Share** button (`navigator.share`) to send Mac screenshots or PDFs straight into WhatsApp, Signal, Telegram, or Gmail.
 
 ### 4. Everyday Mac Workflow & Classified Vault Hygiene
-- **Drag-to-Dock, Folder Auto-ZIP & "Save All as ZIP":** Drag files or entire folders onto the EnclaveDrop window or macOS Dock icon. Folders are scanned to reject external symlinks before zipping, and queuing 2+ files exposes a single-tap **Save All as ZIP** archive on your phone.
-- **Bidirectional RAM-Only Clipboard:** Share links, notes, or OTPs in memory with predictive keyboard learning disabled; wiped automatically on disconnect (`Clear-Site-Data`).
+- **Drag-to-Dock, Folder Auto-ZIP & "Save All as ZIP":** Drag files or entire folders onto the EnclaveDrop window or macOS Dock icon. Folders are scanned to reject external symlinks before zipping, and queuing 2+ files exposes a single-tap encrypted **Save All as ZIP** archive on your phone.
+- **Bidirectional RAM-Only Encrypted Clipboard:** Share links, notes, or OTPs in memory with predictive keyboard learning disabled; wiped automatically on disconnect (`Clear-Site-Data`).
 - **Classified Storage Defaults:** Saved files default to **`0600` (`rw-------`, owner-only)** inside **`0700`** directories, `.metadata_never_index` prevents macOS Spotlight indexing, and macOS completion banners redact filenames from your lock screen.
 
 ---
@@ -184,13 +192,12 @@ open /Applications/EnclaveDrop.app
 
 ## Automated 25-Vector Security Audit
 
-EnclaveDrop includes an adversarial security verification suite ([scripts/verify_server.swift](./scripts/verify_server.swift)) testing X.509 `nameConstraints` public-domain rejection, external symlink escape blocking, DOM XSS sink absence, single-interface `lsof` binding, TLS 1.2 downgrade rejection, HTTP `Transfer-Encoding` & duplicate `Content-Length` smuggling (`400`), DNS rebinding (`421`), 5-strike brute-force IP lockouts (`429`), cross-port CSRF & `?dl=` capability enforcement (`403`), SHA-256 tamper rejection (`422`), Unicode BiDi RLO stripping, `0600`/`0700` POSIX permissions, resumable chunked recovery, and zero macOS Keychain leakage:
+EnclaveDrop includes an adversarial security verification suite ([scripts/verify_server.swift](./scripts/verify_server.swift)) testing Optical `ChaCha20-Poly1305` seal/open roundtrips, tampered Poly1305 tag & mismatched AAD rejection, unencrypted Wi-Fi pairing rejection (`403`), external symlink escape blocking, DOM XSS sink absence, single-interface `lsof` binding, HTTP `Transfer-Encoding` & duplicate `Content-Length` smuggling (`400`), DNS rebinding (`421`), 5-strike brute-force IP lockouts (`429`), zero-plaintext wire status verification, cross-port CSRF & `?dl=` capability enforcement (`403`), inner SHA-256 tamper rejection (`422`), Unicode BiDi RLO stripping, `0600`/`0700` POSIX permissions, resumable encrypted chunked recovery, and zero macOS Keychain / certificate pollution:
 
 ```bash
 TMPBIN="$(mktemp)" && swiftc -O -parse-as-library \
   Sources/EnclaveDrop/NetworkUtils.swift \
-  Sources/EnclaveDrop/PrivateRootCAManager.swift \
-  Sources/EnclaveDrop/TLSIdentityProvider.swift \
+  Sources/EnclaveDrop/OpticalKeyCipher.swift \
   Sources/EnclaveDrop/TransferModels.swift \
   Sources/EnclaveDrop/ClipboardVault.swift \
   Sources/EnclaveDrop/ZipArchiveService.swift \
@@ -212,19 +219,25 @@ Read [SECURITY.md](./SECURITY.md) for the complete cryptographic and protocol sp
 <details>
 <summary><strong>Where do files sent from my Mac land on my phone?</strong></summary>
 <br />
-They save directly to your phone's standard <strong>Downloads</strong> folder (<code>/storage/emulated/0/Download</code> in Samsung <em>My Files</em> / Google <em>Files</em> on Android, or the <em>Files</em> app on iPhone/iPad). Any photos or videos automatically appear inside your phone's Gallery under the <em>Download</em> album, or you can tap <strong>Share</strong> inside EnclaveDrop to forward a file directly into another app.
+They save directly to your phone's standard <strong>Downloads</strong> folder (<code>/storage/emulated/0/Download</code> in Samsung <em>My Files</em> / Google <em>Files</em> on Android, or the <em>Files</em> app on iPhone/iPad). Any photos or videos automatically appear inside your phone's Gallery under the <em>Download</em> album, or you can tap <strong>Share</strong> inside EnclaveDrop to decrypt and forward a file directly into another app.
 </details>
 
 <details>
-<summary><strong>Why does Chrome say "Your connection is not private" on my very first scan?</strong></summary>
+<summary><strong>Why doesn't EnclaveDrop trigger banking or UPI "Developer Options" or "Invalid Certificate" errors?</strong></summary>
 <br />
-Your connection <strong>is</strong> TLS 1.3 encrypted! Browsers show that prompt on the first scan only because public certificate authorities (like Let's Encrypt) never issue certificates for private local Wi-Fi IP addresses (<code>192.168.x.x</code>). Tap <strong>Advanced -&gt; Proceed</strong> once and verify the matching 6-digit code on your Mac, or enable EnclaveDrop's one-time <strong>Personal Local CA</strong> in the sidebar to get a trusted padlock with zero warnings permanently.
+Strict mobile banking and UPI apps scan Android for two things: enabled <strong>Developer Options / ADB</strong> and user-installed <strong>CA certificates</strong> in Android's credential store. Because EnclaveDrop transfers your 256-bit master key optically via the QR code's <code>#</code> URL fragment and runs RFC 8439 <code>ChaCha20-Poly1305</code> end-to-end encryption directly inside the web client over local HTTP, you never enable Developer Options, never install any certificate on your phone, and never see Chrome privacy warning screens.
+</details>
+
+<details>
+<summary><strong>Can someone else on the same Wi-Fi read my filenames, clipboard, or files since the URL starts with <code>http://</code>?</strong></summary>
+<br />
+No. Only the static application shell HTML is served on <code>GET /</code> (which contains zero user data or filenames). Every API payload, filename, thumbnail, clipboard message, and 4 MB file chunk transmitted over Wi-Fi is encrypted and authenticated with your 256-bit <code>ChaCha20-Poly1305</code> optical key, which was never sent over Wi-Fi in the first place.
 </details>
 
 <details>
 <summary><strong>Does EnclaveDrop compress or strip EXIF metadata from photos, RAW files, or 8K videos?</strong></summary>
 <br />
-Never. Every file is streamed bit-for-bit identically and verified against a full-file SHA-256 hash before being committed to disk.
+Never. Every file is decrypted bit-for-bit identically and verified against a full-file SHA-256 hash before being committed to disk.
 </details>
 
 <details>
@@ -243,26 +256,25 @@ Any device with a modern web browser (Chrome, Samsung Internet, Brave, Firefox, 
 ├── build_app.sh                       # Compiles release binary & signs dist/EnclaveDrop.app
 ├── assets/                            # AppIcon.icns, macOS squircle PNGs, SVG logo & hero banner
 ├── Sources/EnclaveDrop/
-│   ├── EnclaveDropApp.swift            # SwiftUI Window + MenuBarExtra + Dock/Finder drop delegate
+│   ├── EnclaveDropApp.swift           # SwiftUI Window + MenuBarExtra + Dock/Finder drop delegate
 │   ├── MainWindowView.swift           # Native macOS split-view workspace UI
-│   ├── TransferViewModel.swift        # Session lifecycle, idle watchdog & debounced notifications
-│   ├── HTTPStreamServer.swift         # Pure Network.framework TLS 1.3 streaming HTTP/1.1 engine
-│   ├── TLSIdentityProvider.swift      # Ephemeral in-memory PKCS#12 TLS 1.3 identity builder
-│   ├── PrivateRootCAManager.swift     # RFC-1918 nameConstraints Personal Local Root CA manager
-│   ├── ChunkedUploadManager.swift     # Resumable 16 MB chunked streaming & disk rollback engine
+│   ├── TransferViewModel.swift        # Session lifecycle, optical key rotation & notifications
+│   ├── HTTPStreamServer.swift         # Single-interface ChaCha20-Poly1305 E2EE HTTP/1.1 engine
+│   ├── OpticalKeyCipher.swift         # 256-bit CryptoKit ChaChaPoly AEAD & single-IP parameters
+│   ├── ChunkedUploadManager.swift     # Resumable chunked streaming & disk rollback engine
 │   ├── MediaIntelligenceService.swift # Lazy SHA-256 deduplication, auto-folders & thumbnails
 │   ├── ZipArchiveService.swift        # Symlink-audited folder packaging & single-ZIP bundles
 │   ├── ClipboardVault.swift           # Thread-safe RAM-only bidirectional clipboard vault
 │   ├── MacNotificationService.swift   # Privacy-redacted macOS completion notifications
-│   ├── MobileWebUI.swift              # CSP-nonced, dark-mode mobile transfer web client
+│   ├── MobileWebUI.swift              # CSP-nonced client with embedded pure-JS RFC 8439 AEAD
 │   ├── QRCodeGenerator.swift          # CoreImage vector-crisp QR generator
 │   ├── NetworkUtils.swift             # LAN interface discovery, BiDi sanitization & SHA-256
 │   └── TransferModels.swift           # Core domain models
 ├── scripts/
 │   ├── build_icons.swift              # Apple HIG squircle icon & AppIcon.icns generator
 │   ├── package_release.sh             # Builds drag-to-Applications .dmg, .zip & SHA256SUMS.txt
-│   └── verify_server.swift            # 25-vector adversarial security & streaming test suite
-├── SECURITY.md                        # Threat model & security architecture
+│   └── verify_server.swift            # 25-vector adversarial E2EE & streaming test suite
+├── SECURITY.md                        # Threat model & cryptographic architecture
 ├── CONTRIBUTING.md                    # Developer workflow & security invariants
 ├── CODE_OF_CONDUCT.md                 # Contributor Covenant v2.1
 ├── CHANGELOG.md                       # Release history

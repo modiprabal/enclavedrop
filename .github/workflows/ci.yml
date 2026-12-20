@@ -29,8 +29,7 @@ jobs:
           TMPBIN="$(mktemp)"
           swiftc -O -parse-as-library \
             Sources/EnclaveDrop/NetworkUtils.swift \
-            Sources/EnclaveDrop/PrivateRootCAManager.swift \
-            Sources/EnclaveDrop/TLSIdentityProvider.swift \
+            Sources/EnclaveDrop/OpticalKeyCipher.swift \
             Sources/EnclaveDrop/TransferModels.swift \
             Sources/EnclaveDrop/ClipboardVault.swift \
             Sources/EnclaveDrop/ZipArchiveService.swift \

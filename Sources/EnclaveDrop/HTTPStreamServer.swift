@@ -3,7 +3,7 @@ import Network
 import CryptoKit
 
 protocol HTTPStreamServerDelegate: AnyObject {
-    func serverDidStart(port: UInt16, fingerprint: String, signedByPrivateCA: Bool)
+    func serverDidStart(port: UInt16, keyFingerprint: String)
     func serverDidFail(error: String)
     func serverDidStop()
     func serverDidReceivePairingRequest(_ request: PendingPairingRequest)
@@ -18,7 +18,10 @@ extension HTTPStreamServerDelegate {
 }
 
 final class HTTPStreamServer {
-    private let queue = DispatchQueue(label: "com.enclavedrop.https-server", qos: .userInitiated)
+    static let defaultOpticalChunkSize: Int64 = 4 * 1_048_576 // 4 MB plaintext per AEAD sealed chunk
+    static let aeadOverheadBytes: Int64 = 28                  // 12B Nonce + 16B Poly1305 Tag
+
+    private let queue = DispatchQueue(label: "com.enclavedrop.e2ee-server", qos: .userInitiated)
     private let heavyWorkQueue = DispatchQueue(label: "com.enclavedrop.heavy-io", qos: .userInitiated, attributes: .concurrent)
     private var listener: NWListener?
     private var activeConnections: [ObjectIdentifier: NWConnection] = [:]
@@ -26,14 +29,17 @@ final class HTTPStreamServer {
     private let maxConcurrentConnections = 24
     private let maxFailedAuthAttemptsPerIP = 5
     private let headerReadTimeoutSeconds: TimeInterval = 15.0
-    private let maxSingleUploadBytes: Int64 = 64 * 1_073_741_824 // 64 GB
-    private let maxSingleChunkBytes: Int64 = 64 * 1_048_576      // 64 MB
+    private let maxTotalFileBytes: Int64 = 64 * 1_073_741_824            // 64 GB total file cap
+    private let maxEncryptedSingleShotBytes: Int64 = 8 * 1_048_576 + 28  // 8 MB + 28B AEAD tag
+    private let maxEncryptedChunkBytes: Int64 = 8 * 1_048_576 + 28       // 8 MB + 28B AEAD tag
 
     weak var delegate: HTTPStreamServerDelegate?
 
     private var destinationDirectory: URL
     private var qrPairingSecret: String
+    private var opticalCipher: OpticalKeyCipher
     private var sharedOutgoingFiles: [SharedMacFile] = []
+    private var preparedBatchZipURL: URL?
     private var autoFolderMode: AutoFolderMode = .flat
     private var skipDuplicates: Bool = true
     private var blockSpotlightIndexing: Bool = true
@@ -73,13 +79,15 @@ final class HTTPStreamServer {
     init(
         destinationDirectory: URL,
         qrPairingSecret: String,
+        opticalCipher: OpticalKeyCipher,
         mobileHTMLTemplate: String,
-        recommendedChunkSize: Int64 = ChunkedUploadManager.defaultChunkSize
+        recommendedChunkSize: Int64 = HTTPStreamServer.defaultOpticalChunkSize
     ) {
         self.destinationDirectory = destinationDirectory
         self.qrPairingSecret = qrPairingSecret
+        self.opticalCipher = opticalCipher
         self.mobileHTMLTemplate = mobileHTMLTemplate
-        self.chunkManager = ChunkedUploadManager(recommendedChunkSize: recommendedChunkSize)
+        self.chunkManager = ChunkedUploadManager(recommendedChunkSize: min(8 * 1_048_576, max(65_536, recommendedChunkSize)))
     }
 
     func start(bindIPAddress: String) {
@@ -92,9 +100,9 @@ final class HTTPStreamServer {
             self.prepareDestinationVaultSecurity(at: self.destinationDirectory, preventSpotlight: self.blockSpotlightIndexing)
 
             do {
-                let identity = try TLSIdentityProvider.generateInMemoryIdentity(ipAddress: trimmedIP)
-                let params = TLSIdentityProvider.makeTLSParameters(identity: identity, bindIPAddress: trimmedIP)
+                let params = OpticalKeyCipher.makeSingleInterfaceTCPParameters(bindIPAddress: trimmedIP)
                 let nwListener = try NWListener(using: params)
+                let fingerprint = self.opticalCipher.keyFingerprintSHA256
 
                 nwListener.stateUpdateHandler = { [weak self] state in
                     guard let self else { return }
@@ -103,12 +111,8 @@ final class HTTPStreamServer {
                         if let port = nwListener.port?.rawValue {
                             self.boundPort = port
                             self.expectedHostHeader = "\(trimmedIP):\(port)"
-                            self.expectedOriginHeader = "https://\(trimmedIP):\(port)"
-                            self.delegate?.serverDidStart(
-                                port: port,
-                                fingerprint: identity.fingerprintSHA256,
-                                signedByPrivateCA: identity.signedByPrivateCA
-                            )
+                            self.expectedOriginHeader = "http://\(trimmedIP):\(port)"
+                            self.delegate?.serverDidStart(port: port, keyFingerprint: fingerprint)
                         }
                     case .failed(let error):
                         self.delegate?.serverDidFail(error: error.localizedDescription)
@@ -160,6 +164,7 @@ final class HTTPStreamServer {
     func updateOutgoingFiles(_ files: [SharedMacFile]) {
         queue.async { [weak self] in
             self?.sharedOutgoingFiles = files
+            self?.preparedBatchZipURL = nil
         }
     }
 
@@ -183,10 +188,11 @@ final class HTTPStreamServer {
         delegate?.serverDidUpdateClipboard([])
     }
 
-    func rotatePairingSecret(_ newSecret: String) {
+    func rotateSessionKeys(newPairingSecret: String, newOpticalCipher: OpticalKeyCipher) {
         queue.async { [weak self] in
             guard let self else { return }
-            self.qrPairingSecret = newSecret
+            self.qrPairingSecret = newPairingSecret
+            self.opticalCipher = newOpticalCipher
             self.pendingCandidate = nil
             self.approvedSessionSecret = nil
             self.approvedCSRFToken = nil
@@ -214,7 +220,7 @@ final class HTTPStreamServer {
             pairingLocked = true
             pendingCandidate = nil
             failedAttemptsByIP[pending.clientIP] = 0
-            // Burn the used QR secret immediately
+            // Burn the used QR pairing secret immediately
             qrPairingSecret = NetworkUtils.randomURLSafeToken(byteCount: 32)
             result = PairedDeviceSession(
                 deviceLabel: pending.deviceLabel,
@@ -279,6 +285,7 @@ final class HTTPStreamServer {
         approvedClientIP = nil
         approvedDeviceLabel = nil
         pairingLocked = false
+        preparedBatchZipURL = nil
         failedAttemptsByIP.removeAll()
         clipboardVault.clearAll()
         thumbnailCache.clear()
@@ -453,11 +460,9 @@ final class HTTPStreamServer {
             let key = line[..<colon].trimmingCharacters(in: .whitespaces).lowercased()
             let val = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
 
-            // Block Transfer-Encoding to eliminate HTTP request smuggling completely
             if key == "transfer-encoding" {
                 return nil
             }
-            // Reject duplicate Content-Length headers
             if key == "content-length" {
                 if sawContentLength { return nil }
                 sawContentLength = true
@@ -545,7 +550,7 @@ final class HTTPStreamServer {
         guard clientIP == expectedIP else {
             return false
         }
-        guard let cookieVal = head.cookies["__Host-enclavedrop_session"] else {
+        guard let cookieVal = head.cookies["enclavedrop_session"] else {
             return false
         }
         return constantTimeEquals(cookieVal, expectedSecret)
@@ -578,7 +583,7 @@ final class HTTPStreamServer {
 
     private func isPendingSession(_ head: HTTPRequestHead, clientIP: String) -> Bool {
         guard let pending = pendingCandidate, pending.clientIP == clientIP,
-              let cookieVal = head.cookies["__Host-enclavedrop_session"] else {
+              let cookieVal = head.cookies["enclavedrop_session"] else {
             return false
         }
         return constantTimeEquals(cookieVal, pending.sessionCookieSecret)
@@ -640,9 +645,6 @@ final class HTTPStreamServer {
                 self?.readNextHTTPRequest(on: connection, clientIP: clientIP, carryOverBuffer: Data())
             }
 
-        case ("GET", "/api/ca.crt"):
-            handlePersonalCADownload(head: head, on: connection, clientIP: clientIP)
-
         case ("POST", "/api/pair"):
             handlePairRequest(head: head, initialBody: initialBody, on: connection, clientIP: clientIP)
 
@@ -658,17 +660,14 @@ final class HTTPStreamServer {
         case ("POST", "/api/clipboard/clear"):
             handleClearClipboard(head: head, initialBody: initialBody, on: connection, clientIP: clientIP)
 
-        case ("POST", "/api/check-duplicate"):
-            handlePreCheckDuplicate(head: head, initialBody: initialBody, on: connection, clientIP: clientIP)
-
         case ("POST", "/api/upload"):
-            handleStreamingUpload(head: head, initialBody: initialBody, on: connection, clientIP: clientIP)
+            handleEncryptedSingleShotUpload(head: head, initialBody: initialBody, on: connection, clientIP: clientIP)
 
         case ("POST", "/api/upload/init"):
             handleChunkUploadInit(head: head, initialBody: initialBody, on: connection, clientIP: clientIP)
 
         case ("POST", "/api/upload/chunk"):
-            handleChunkUploadAppend(head: head, initialBody: initialBody, on: connection, clientIP: clientIP)
+            handleEncryptedChunkUploadAppend(head: head, initialBody: initialBody, on: connection, clientIP: clientIP)
 
         case ("POST", "/api/upload/complete"):
             handleChunkUploadComplete(head: head, initialBody: initialBody, on: connection, clientIP: clientIP)
@@ -676,25 +675,25 @@ final class HTTPStreamServer {
         case ("POST", "/api/upload/cancel"):
             handleChunkUploadCancel(head: head, initialBody: initialBody, on: connection, clientIP: clientIP)
 
-        case ("GET", "/api/download-all.zip"):
-            handleBatchZipDownload(head: head, on: connection, clientIP: clientIP)
+        case ("POST", "/api/prepare-batch-zip"):
+            handlePrepareBatchZip(head: head, initialBody: initialBody, on: connection, clientIP: clientIP)
 
         default:
-            if head.method == "GET" && head.path.hasPrefix("/api/download/") {
-                let rawId = String(head.path.dropFirst("/api/download/".count))
-                let fileId = rawId.removingPercentEncoding ?? rawId
-                handleStreamingDownload(fileId: fileId, head: head, on: connection, clientIP: clientIP)
+            if head.method == "GET" && head.path.hasPrefix("/api/dl-chunk/") {
+                let rawId = String(head.path.dropFirst("/api/dl-chunk/".count))
+                let targetId = rawId.removingPercentEncoding ?? rawId
+                handleEncryptedChunkDownload(targetId: targetId, head: head, on: connection, clientIP: clientIP)
             } else if head.method == "GET" && head.path.hasPrefix("/api/thumbnail/") {
                 let rawId = String(head.path.dropFirst("/api/thumbnail/".count))
                 let fileId = rawId.removingPercentEncoding ?? rawId
-                handleThumbnailRequest(fileId: fileId, head: head, on: connection, clientIP: clientIP)
+                handleEncryptedThumbnailRequest(fileId: fileId, head: head, on: connection, clientIP: clientIP)
             } else {
                 sendJSON(on: connection, status: "404 Not Found", payload: ["error": "Endpoint not found"], closeAfter: true)
             }
         }
     }
 
-    // MARK: - HTML & Personal CA Certificate Endpoints
+    // MARK: - HTML Shell
 
     private func serveMobileAppHTML(on connection: NWConnection) {
         let nonce = NetworkUtils.randomURLSafeToken(byteCount: 16)
@@ -715,7 +714,6 @@ final class HTTPStreamServer {
 
         let extraHeaders = [
             "Content-Security-Policy": csp,
-            "Cross-Origin-Opener-Policy": "same-origin",
             "Cross-Origin-Resource-Policy": "same-origin"
         ]
 
@@ -729,43 +727,18 @@ final class HTTPStreamServer {
         )
     }
 
-    private func handlePersonalCADownload(head: HTTPRequestHead, on connection: NWConnection, clientIP: String) {
-        guard isAuthorizedDownload(head, clientIP: clientIP) || isPendingSession(head, clientIP: clientIP) else {
-            rejectUnauthorized(on: connection, clientIP: clientIP, message: "Pair via QR code first to download your Personal CA certificate")
-            return
-        }
+    // MARK: - Exact Body Reader
 
-        guard let derData = PrivateRootCAManager.caCertificateDER() else {
-            sendJSON(on: connection, status: "404 Not Found", payload: ["error": "Personal Root CA is not enabled on your Mac yet"], closeAfter: true)
-            return
-        }
-
-        sendSimpleResponse(
-            on: connection,
-            status: "200 OK",
-            contentType: "application/x-x509-ca-cert",
-            extraHeaders: [
-                "Content-Disposition": "attachment; filename=\"EnclaveDrop-Personal-CA.crt\""
-            ],
-            body: derData,
-            closeAfter: false
-        ) { [weak self] in
-            self?.readNextHTTPRequest(on: connection, clientIP: clientIP, carryOverBuffer: Data())
-        }
-    }
-
-    // MARK: - Small JSON Body Reader
-
-    private func readSmallJSONBody(
+    private func readExactBody(
         head: HTTPRequestHead,
         initialBody: Data,
-        maxBytes: Int = 524_288,
+        maxBytes: Int,
         on connection: NWConnection,
         completion: @escaping (Data?, Data) -> Void
     ) {
         let needed = Int(head.contentLength)
-        if needed > maxBytes {
-            sendJSON(on: connection, status: "413 Content Too Large", payload: ["error": "JSON payload too large"], closeAfter: true)
+        if needed < 0 || needed > maxBytes {
+            sendJSON(on: connection, status: "413 Content Too Large", payload: ["error": "Payload exceeds maximum allowed size"], closeAfter: true)
             return
         }
         if needed == 0 {
@@ -774,6 +747,7 @@ final class HTTPStreamServer {
         }
 
         var buffer = initialBody
+        buffer.reserveCapacity(needed)
         if buffer.count >= needed {
             let body = buffer.subdata(in: 0..<needed)
             let leftover = buffer.subdata(in: needed..<buffer.count)
@@ -783,7 +757,7 @@ final class HTTPStreamServer {
 
         func receiveRest() {
             let remaining = needed - buffer.count
-            connection.receive(minimumIncompleteLength: 1, maximumLength: min(32_768, remaining)) { data, _, isComplete, error in
+            connection.receive(minimumIncompleteLength: 1, maximumLength: min(262_144, remaining)) { data, _, isComplete, error in
                 if let data, !data.isEmpty {
                     buffer.append(data)
                     if buffer.count >= needed {
@@ -803,19 +777,35 @@ final class HTTPStreamServer {
         receiveRest()
     }
 
-    // MARK: - Pairing, Status & Disconnect
+    private func sendSealedJSON(
+        on connection: NWConnection,
+        status: String = "200 OK",
+        extraHeaders: [String: String] = [:],
+        aad: String,
+        payload: [String: Any],
+        closeAfter: Bool,
+        onSent: (() -> Void)? = nil
+    ) {
+        guard let envelope = try? opticalCipher.sealJSON(payload, aad: aad) else {
+            sendJSON(on: connection, status: "500 Internal Server Error", payload: ["error": "Encryption failure"], closeAfter: true)
+            return
+        }
+        sendJSON(on: connection, status: status, extraHeaders: extraHeaders, payload: envelope, closeAfter: closeAfter, onSent: onSent)
+    }
+
+    // MARK: - Optical-Key Authenticated Pairing, Status & Disconnect
 
     private func handlePairRequest(head: HTTPRequestHead, initialBody: Data, on connection: NWConnection, clientIP: String) {
-        readSmallJSONBody(head: head, initialBody: initialBody, on: connection) { [weak self] bodyData, leftover in
+        readExactBody(head: head, initialBody: initialBody, maxBytes: 32_768, on: connection) { [weak self] bodyData, leftover in
             guard let self, let bodyData else {
                 connection.cancel()
                 return
             }
 
             if self.isAuthorizedSession(head, clientIP: clientIP) {
-                self.sendJSON(
+                self.sendSealedJSON(
                     on: connection,
-                    status: "200 OK",
+                    aad: "enclavedrop-v2:pair-resp",
                     payload: [
                         "state": "paired",
                         "deviceLabel": self.approvedDeviceLabel ?? "Mobile Device",
@@ -838,7 +828,6 @@ final class HTTPStreamServer {
                 return
             }
 
-            // Exclusive pending slot: block a second IP from hijacking or overwriting a pending approval prompt
             if let existingPending = self.pendingCandidate, existingPending.clientIP != clientIP {
                 self.rejectUnauthorized(
                     on: connection,
@@ -848,11 +837,15 @@ final class HTTPStreamServer {
                 return
             }
 
-            guard let json = try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any],
+            // Decrypt pairing request using the 256-bit optical key (proves physical QR scan without exposing key on Wi-Fi)
+            guard let json = try? self.opticalCipher.openJSONEnvelope(bodyData, aad: "enclavedrop-v2:pair"),
                   let submittedToken = json["pairToken"] as? String,
                   !submittedToken.isEmpty else {
-                self.recordFailedAttempt(for: clientIP)
-                self.sendJSON(on: connection, status: "400 Bad Request", payload: ["error": "Missing QR pairing token"], closeAfter: true)
+                self.rejectUnauthorized(
+                    on: connection,
+                    clientIP: clientIP,
+                    message: "Optical-key ChaCha20-Poly1305 authentication failed. Scan the active QR code on your Mac."
+                )
                 return
             }
 
@@ -865,19 +858,18 @@ final class HTTPStreamServer {
                 return
             }
 
-            let rawLabel = (json["deviceLabel"] as? String) ?? "Android Device"
-            let cleanLabel = String(rawLabel.prefix(64)).filter { !$0.isNewline && !$0.isASCII || ($0.asciiValue ?? 32) >= 32 }
+            let rawLabel = (json["deviceLabel"] as? String) ?? "Mobile Device"
+            let cleanLabel = String(rawLabel.prefix(64)).filter { !$0.isNewline && (!$0.isASCII || ($0.asciiValue ?? 32) >= 32) }
 
             if let existing = self.pendingCandidate, existing.clientIP == clientIP {
-                let setCookie = "__Host-enclavedrop_session=\(existing.sessionCookieSecret); Path=/; Secure; HttpOnly; SameSite=Strict"
-                self.sendJSON(
+                let setCookie = "enclavedrop_session=\(existing.sessionCookieSecret); Path=/; HttpOnly; SameSite=Strict"
+                self.sendSealedJSON(
                     on: connection,
-                    status: "200 OK",
                     extraHeaders: ["Set-Cookie": setCookie],
+                    aad: "enclavedrop-v2:pair-resp",
                     payload: [
                         "state": "pending_approval",
-                        "verificationCode": existing.verificationCode,
-                        "caAvailable": PrivateRootCAManager.status().isInstalled
+                        "verificationCode": existing.verificationCode
                     ],
                     closeAfter: false
                 ) {
@@ -910,15 +902,14 @@ final class HTTPStreamServer {
             )
             self.delegate?.serverDidReceivePairingRequest(uiRequest)
 
-            let setCookie = "__Host-enclavedrop_session=\(cookieSecret); Path=/; Secure; HttpOnly; SameSite=Strict"
-            self.sendJSON(
+            let setCookie = "enclavedrop_session=\(cookieSecret); Path=/; HttpOnly; SameSite=Strict"
+            self.sendSealedJSON(
                 on: connection,
-                status: "200 OK",
                 extraHeaders: ["Set-Cookie": setCookie],
+                aad: "enclavedrop-v2:pair-resp",
                 payload: [
                     "state": "pending_approval",
-                    "verificationCode": code,
-                    "caAvailable": PrivateRootCAManager.status().isInstalled
+                    "verificationCode": code
                 ],
                 closeAfter: false
             ) {
@@ -928,8 +919,6 @@ final class HTTPStreamServer {
     }
 
     private func handleStatusRequest(head: HTTPRequestHead, on connection: NWConnection, clientIP: String) {
-        let caStatus = PrivateRootCAManager.status()
-
         if isAuthorizedSession(head, clientIP: clientIP) {
             let filesPayload: [[String: Any]] = sharedOutgoingFiles.map { file in
                 [
@@ -942,17 +931,15 @@ final class HTTPStreamServer {
                     "isFolderZip": file.isPackagedFolderZip
                 ]
             }
-            sendJSON(
+            sendSealedJSON(
                 on: connection,
-                status: "200 OK",
+                aad: "enclavedrop-v2:status",
                 payload: [
                     "state": "paired",
                     "csrfToken": approvedCSRFToken ?? "",
                     "dlToken": approvedDownloadCapability ?? "",
                     "outgoingFiles": filesPayload,
                     "clipboardMessages": clipboardVault.toJSONPayload(),
-                    "caAvailable": caStatus.isInstalled,
-                    "caFingerprint": caStatus.fingerprintSHA256,
                     "autoFolderMode": autoFolderMode.rawValue,
                     "skipDuplicates": skipDuplicates,
                     "chunkSize": chunkManager.recommendedChunkSize
@@ -965,13 +952,12 @@ final class HTTPStreamServer {
         }
 
         if let pending = pendingCandidate, isPendingSession(head, clientIP: clientIP) {
-            sendJSON(
+            sendSealedJSON(
                 on: connection,
-                status: "200 OK",
+                aad: "enclavedrop-v2:status",
                 payload: [
                     "state": "pending_approval",
-                    "verificationCode": pending.verificationCode,
-                    "caAvailable": caStatus.isInstalled
+                    "verificationCode": pending.verificationCode
                 ],
                 closeAfter: false
             ) { [weak self] in
@@ -984,6 +970,7 @@ final class HTTPStreamServer {
             on: connection,
             status: "200 OK",
             payload: [
+                "sealed": false,
                 "state": pairingLocked ? "locked_other_device" : "unpaired"
             ],
             closeAfter: true
@@ -991,7 +978,7 @@ final class HTTPStreamServer {
     }
 
     private func handleDisconnectRequest(head: HTTPRequestHead, initialBody: Data, on connection: NWConnection, clientIP: String) {
-        readSmallJSONBody(head: head, initialBody: initialBody, on: connection) { [weak self] _, _ in
+        readExactBody(head: head, initialBody: initialBody, maxBytes: 8_192, on: connection) { [weak self] _, _ in
             guard let self else { return }
             let isPaired = self.isAuthorizedMutation(head, clientIP: clientIP)
             let isPending = self.isPendingSession(head, clientIP: clientIP)
@@ -1008,14 +995,13 @@ final class HTTPStreamServer {
                 self.delegate?.serverDidUpdateClipboard([])
                 self.delegate?.serverDidDisconnectDevice()
             } else if self.isAuthorizedSession(head, clientIP: clientIP) {
-                // Missing X-EnclaveDrop-CSRF on paired disconnect attempt -> reject cross-origin/cross-port CSRF
                 self.rejectUnauthorized(on: connection, clientIP: clientIP, message: "Missing X-EnclaveDrop-CSRF header")
                 return
             }
 
             let headers = [
                 "Clear-Site-Data": "\"cookies\", \"storage\", \"cache\"",
-                "Set-Cookie": "__Host-enclavedrop_session=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict"
+                "Set-Cookie": "enclavedrop_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict"
             ]
             self.sendJSON(
                 on: connection,
@@ -1027,7 +1013,7 @@ final class HTTPStreamServer {
         }
     }
 
-    // MARK: - Two-Way Encrypted RAM Clipboard
+    // MARK: - Two-Way Encrypted RAM Clipboard (ChaCha20-Poly1305 Sealed)
 
     private func handlePostClipboard(head: HTTPRequestHead, initialBody: Data, on connection: NWConnection, clientIP: String) {
         guard isAuthorizedMutation(head, clientIP: clientIP) else {
@@ -1035,14 +1021,14 @@ final class HTTPStreamServer {
             return
         }
 
-        readSmallJSONBody(head: head, initialBody: initialBody, maxBytes: 300_000, on: connection) { [weak self] bodyData, leftover in
+        readExactBody(head: head, initialBody: initialBody, maxBytes: 400_000, on: connection) { [weak self] bodyData, leftover in
             guard let self, let bodyData else {
                 connection.cancel()
                 return
             }
-            guard let json = try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any],
+            guard let json = try? self.opticalCipher.openJSONEnvelope(bodyData, aad: "enclavedrop-v2:clipboard"),
                   let text = json["text"] as? String else {
-                self.sendJSON(on: connection, status: "400 Bad Request", payload: ["error": "Missing text field"], closeAfter: true)
+                self.rejectUnauthorized(on: connection, clientIP: clientIP, message: "Clipboard ChaCha20-Poly1305 decryption failed")
                 return
             }
 
@@ -1056,9 +1042,9 @@ final class HTTPStreamServer {
             let messages = self.clipboardVault.allMessages()
             self.delegate?.serverDidUpdateClipboard(messages)
 
-            self.sendJSON(
+            self.sendSealedJSON(
                 on: connection,
-                status: "200 OK",
+                aad: "enclavedrop-v2:clipboard-resp",
                 payload: [
                     "ok": true,
                     "clipboardMessages": self.clipboardVault.toJSONPayload()
@@ -1076,12 +1062,13 @@ final class HTTPStreamServer {
             return
         }
 
-        readSmallJSONBody(head: head, initialBody: initialBody, on: connection) { [weak self] bodyData, leftover in
+        readExactBody(head: head, initialBody: initialBody, maxBytes: 16_384, on: connection) { [weak self] bodyData, leftover in
             guard let self, let bodyData else {
                 connection.cancel()
                 return
             }
-            if let json = try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any],
+            if !bodyData.isEmpty,
+               let json = try? self.opticalCipher.openJSONEnvelope(bodyData, aad: "enclavedrop-v2:clipboard-clear"),
                let itemId = json["id"] as? String, !itemId.isEmpty {
                 self.clipboardVault.delete(id: itemId)
             } else {
@@ -1089,9 +1076,9 @@ final class HTTPStreamServer {
             }
             self.delegate?.serverDidUpdateClipboard(self.clipboardVault.allMessages())
 
-            self.sendJSON(
+            self.sendSealedJSON(
                 on: connection,
-                status: "200 OK",
+                aad: "enclavedrop-v2:clipboard-resp",
                 payload: [
                     "ok": true,
                     "clipboardMessages": self.clipboardVault.toJSONPayload()
@@ -1103,52 +1090,8 @@ final class HTTPStreamServer {
         }
     }
 
-    // MARK: - Duplicate Pre-Check & Owner-Only Placement Helper
+    // MARK: - Shared Vault Placement & SHA-256 Deduplication Helper
 
-    private func handlePreCheckDuplicate(head: HTTPRequestHead, initialBody: Data, on connection: NWConnection, clientIP: String) {
-        guard isAuthorizedMutation(head, clientIP: clientIP) else {
-            rejectUnauthorized(on: connection, clientIP: clientIP, message: "Unauthorized session or missing CSRF token")
-            return
-        }
-
-        readSmallJSONBody(head: head, initialBody: initialBody, on: connection) { [weak self] bodyData, leftover in
-            guard let self, let bodyData else {
-                connection.cancel()
-                return
-            }
-            guard let json = try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any],
-                  let sizeNum = json["size"] as? NSNumber,
-                  let sha256Hex = json["sha256"] as? String else {
-                self.sendJSON(on: connection, status: "400 Bad Request", payload: ["error": "Missing size or sha256"], closeAfter: true)
-                return
-            }
-
-            let baseDir = self.destinationDirectory
-            let shouldSkip = self.skipDuplicates
-            self.heavyWorkQueue.async { [weak self] in
-                guard let self else { return }
-                let duplicateURL = shouldSkip
-                    ? self.duplicateIndex.findExistingDuplicate(in: baseDir, sizeBytes: sizeNum.int64Value, sha256Hex: sha256Hex)
-                    : nil
-                self.queue.async { [weak self] in
-                    guard let self else { return }
-                    self.sendJSON(
-                        on: connection,
-                        status: "200 OK",
-                        payload: [
-                            "isDuplicate": duplicateURL != nil,
-                            "existingName": duplicateURL?.lastPathComponent ?? ""
-                        ],
-                        closeAfter: false
-                    ) { [weak self] in
-                        self?.readNextHTTPRequest(on: connection, clientIP: clientIP, carryOverBuffer: leftover)
-                    }
-                }
-            }
-        }
-    }
-
-    /// Deduplicates (if enabled) or places a finalized temp file into the target auto-folder atomically with strict 0o600 owner-only permissions.
     private func placeOrDeduplicateTempFile(
         tempURL: URL,
         preferredFilename: String,
@@ -1200,7 +1143,6 @@ final class HTTPStreamServer {
 
         let verifiedFinalURL = NetworkUtils.uniqueDestinationURL(in: targetDir, preferredName: preferredFilename)
         try fm.moveItem(at: tempURL, to: verifiedFinalURL)
-        // Classified hygiene: strict 0o600 owner-only permissions (zero group/world read bits)
         try fm.setAttributes([.posixPermissions: NSNumber(value: Int16(0o600))], ofItemAtPath: verifiedFinalURL.path)
 
         duplicateIndex.recordSavedFile(url: verifiedFinalURL, sizeBytes: sizeBytes, sha256Hex: sha256Full)
@@ -1230,96 +1172,76 @@ final class HTTPStreamServer {
         return (completed, payload)
     }
 
-    // MARK: - Single-Shot Streaming Upload
+    // MARK: - Encrypted Single-Shot Upload (Files <= 4 MB)
 
-    private func handleStreamingUpload(head: HTTPRequestHead, initialBody: Data, on connection: NWConnection, clientIP: String) {
+    private func handleEncryptedSingleShotUpload(head: HTTPRequestHead, initialBody: Data, on connection: NWConnection, clientIP: String) {
         guard isAuthorizedMutation(head, clientIP: clientIP) else {
             rejectUnauthorized(on: connection, clientIP: clientIP, message: "Unauthorized transfer session or missing CSRF token")
             return
         }
 
-        let totalBytes = head.contentLength
-        guard totalBytes >= 0 && totalBytes <= maxSingleUploadBytes else {
-            sendJSON(on: connection, status: "413 Content Too Large", payload: ["error": "Invalid or excessive Content-Length"], closeAfter: true)
+        let wireBytes = head.contentLength
+        guard wireBytes >= Self.aeadOverheadBytes && wireBytes <= maxEncryptedSingleShotBytes else {
+            sendJSON(on: connection, status: "413 Content Too Large", payload: ["error": "Invalid encrypted payload length"], closeAfter: true)
             return
         }
 
-        let rawFilename = head.headers["x-file-name"] ?? "EnclaveDrop-Upload.bin"
+        guard let metaB64 = head.headers["x-encrypted-meta"],
+              let metaSealed = Data(base64Encoded: metaB64),
+              let metaPlain = try? opticalCipher.open(metaSealed, aad: "enclavedrop-v2:upload-meta"),
+              let metaJSON = try? JSONSerialization.jsonObject(with: metaPlain) as? [String: Any],
+              let rawFilename = metaJSON["filename"] as? String else {
+            rejectUnauthorized(on: connection, clientIP: clientIP, message: "Invalid or unauthenticated X-Encrypted-Meta header")
+            return
+        }
+
+        let expectedSHA256 = (metaJSON["sha256"] as? String)?.lowercased()
         let cleanFilename = NetworkUtils.sanitizeFilename(rawFilename)
         let baseDir = destinationDirectory
         let currentFolderMode = autoFolderMode
         let currentSkipDuplicates = skipDuplicates
-
-        let fm = FileManager.default
-        do {
-            try fm.createDirectory(at: baseDir, withIntermediateDirectories: true, attributes: [.posixPermissions: NSNumber(value: Int16(0o700))])
-        } catch {
-            sendJSON(on: connection, status: "500 Internal Server Error", payload: ["error": "Cannot access destination folder on Mac"], closeAfter: true)
-            return
-        }
-
-        let tempPartURL = baseDir.appendingPathComponent(".\(UUID().uuidString).enclavepart")
-        fm.createFile(atPath: tempPartURL.path, contents: nil, attributes: [.posixPermissions: NSNumber(value: Int16(0o600))])
-        guard let fileHandle = try? FileHandle(forWritingTo: tempPartURL) else {
-            try? fm.removeItem(at: tempPartURL)
-            sendJSON(on: connection, status: "500 Internal Server Error", payload: ["error": "Could not create destination file"], closeAfter: true)
-            return
-        }
+        let cipherSnapshot = opticalCipher
+        let startTime = Date()
 
         if head.headers["expect"]?.lowercased() == "100-continue" {
             let continueResp = Data("HTTP/1.1 100 Continue\r\n\r\n".utf8)
             connection.send(content: continueResp, completion: .contentProcessed { _ in })
         }
 
-        let transferId = UUID().uuidString
-        let startTime = Date()
-        var lastUIUpdate = Date.distantPast
-        var hasher = SHA256()
-        var bytesWritten: Int64 = 0
-        var leftoverForNextRequest = Data()
-
-        func abortUpload(_ reason: String, sendErrorStatus: String? = nil) {
-            try? fileHandle.close()
-            try? fm.removeItem(at: tempPartURL)
-            delegate?.serverDidUpdateActiveTransfer(nil)
-            if let status = sendErrorStatus {
-                sendJSON(on: connection, status: status, payload: ["error": reason], closeAfter: true)
-            } else {
+        readExactBody(head: head, initialBody: initialBody, maxBytes: Int(maxEncryptedSingleShotBytes), on: connection) { [weak self] sealedBody, leftover in
+            guard let self, let sealedBody else {
                 connection.cancel()
-            }
-        }
-
-        func finishUpload() {
-            do {
-                try fileHandle.synchronize()
-                try fileHandle.close()
-            } catch {
-                abortUpload("Failed to flush file on Mac: \(error.localizedDescription)", sendErrorStatus: "500 Internal Server Error")
                 return
             }
 
-            let digest = hasher.finalize()
-            let sha256Full = digest.map { String(format: "%02x", $0) }.joined()
-
-            if let expectedHash = head.headers["x-file-sha256"]?.lowercased(),
-               !expectedHash.isEmpty,
-               expectedHash != sha256Full {
-                try? fm.removeItem(at: tempPartURL)
-                delegate?.serverDidUpdateActiveTransfer(nil)
-                sendJSON(on: connection, status: "422 Unprocessable Content", payload: ["error": "SHA-256 integrity mismatch"], closeAfter: true)
-                return
-            }
-
-            let capturedLeftover = leftoverForNextRequest
-            let capturedBytes = bytesWritten
-
-            heavyWorkQueue.async { [weak self] in
+            self.heavyWorkQueue.async { [weak self] in
                 guard let self else { return }
+                guard let plaintext = try? cipherSnapshot.open(sealedBody, aad: "enclavedrop-v2:upload-body") else {
+                    self.queue.async { [weak self] in
+                        self?.rejectUnauthorized(on: connection, clientIP: clientIP, message: "ChaCha20-Poly1305 file authentication tag mismatch")
+                    }
+                    return
+                }
+
+                let sha256Full = SHA256.hash(data: plaintext).map { String(format: "%02x", $0) }.joined()
+                if let expectedSHA256, !expectedSHA256.isEmpty, expectedSHA256 != sha256Full {
+                    self.queue.async { [weak self] in
+                        self?.sendJSON(on: connection, status: "422 Unprocessable Content", payload: ["error": "SHA-256 integrity mismatch"], closeAfter: true)
+                    }
+                    return
+                }
+
+                let fm = FileManager.default
+                try? fm.createDirectory(at: baseDir, withIntermediateDirectories: true, attributes: [.posixPermissions: NSNumber(value: Int16(0o700))])
+                let tempPartURL = baseDir.appendingPathComponent(".\(UUID().uuidString).enclavepart")
                 do {
+                    try plaintext.write(to: tempPartURL, options: .atomic)
+                    try fm.setAttributes([.posixPermissions: NSNumber(value: Int16(0o600))], ofItemAtPath: tempPartURL.path)
+
                     let (completed, payload) = try self.placeOrDeduplicateTempFile(
                         tempURL: tempPartURL,
                         preferredFilename: cleanFilename,
-                        sizeBytes: capturedBytes,
+                        sizeBytes: Int64(plaintext.count),
                         sha256Full: sha256Full,
                         startedAt: startTime,
                         baseDir: baseDir,
@@ -1330,106 +1252,26 @@ final class HTTPStreamServer {
                         guard let self else { return }
                         self.delegate?.serverDidUpdateActiveTransfer(nil)
                         self.delegate?.serverDidCompleteTransfer(completed)
-                        self.sendJSON(
+                        self.sendSealedJSON(
                             on: connection,
-                            status: "200 OK",
+                            aad: "enclavedrop-v2:upload-resp",
                             payload: payload,
                             closeAfter: false
                         ) { [weak self] in
-                            self?.readNextHTTPRequest(on: connection, clientIP: clientIP, carryOverBuffer: capturedLeftover)
+                            self?.readNextHTTPRequest(on: connection, clientIP: clientIP, carryOverBuffer: leftover)
                         }
                     }
                 } catch {
                     try? fm.removeItem(at: tempPartURL)
                     self.queue.async { [weak self] in
-                        guard let self else { return }
-                        self.delegate?.serverDidUpdateActiveTransfer(nil)
-                        self.sendJSON(
-                            on: connection,
-                            status: "500 Internal Server Error",
-                            payload: ["error": "Failed to save file: \(error.localizedDescription)"],
-                            closeAfter: true
-                        )
+                        self?.sendJSON(on: connection, status: "500 Internal Server Error", payload: ["error": error.localizedDescription], closeAfter: true)
                     }
                 }
             }
         }
-
-        func writeBodyChunk(_ chunk: Data) -> Bool {
-            let remainingNeeded = Int(totalBytes - bytesWritten)
-            if chunk.count > remainingNeeded {
-                let exactSlice = chunk.subdata(in: 0..<remainingNeeded)
-                leftoverForNextRequest = chunk.subdata(in: remainingNeeded..<chunk.count)
-                do {
-                    try fileHandle.write(contentsOf: exactSlice)
-                } catch {
-                    abortUpload("Disk write failed", sendErrorStatus: "500 Internal Server Error")
-                    return false
-                }
-                hasher.update(data: exactSlice)
-                bytesWritten += Int64(exactSlice.count)
-            } else {
-                do {
-                    try fileHandle.write(contentsOf: chunk)
-                } catch {
-                    abortUpload("Disk write failed", sendErrorStatus: "500 Internal Server Error")
-                    return false
-                }
-                hasher.update(data: chunk)
-                bytesWritten += Int64(chunk.count)
-            }
-
-            let now = Date()
-            if now.timeIntervalSince(lastUIUpdate) >= 0.08 || bytesWritten == totalBytes {
-                lastUIUpdate = now
-                let elapsed = max(0.05, now.timeIntervalSince(startTime))
-                let speed = (Double(bytesWritten) / 1_048_576.0) / elapsed
-                delegate?.serverDidUpdateActiveTransfer(
-                    ActiveTransferProgress(
-                        id: transferId,
-                        filename: cleanFilename,
-                        direction: .phoneToMac,
-                        bytesTransferred: bytesWritten,
-                        totalBytes: totalBytes,
-                        speedMBps: speed
-                    )
-                )
-            }
-            return true
-        }
-
-        if !initialBody.isEmpty {
-            guard writeBodyChunk(initialBody) else { return }
-        }
-
-        if bytesWritten >= totalBytes {
-            finishUpload()
-            return
-        }
-
-        func pumpChunks() {
-            let remaining = totalBytes - bytesWritten
-            let maxRead = Int(min(262_144, remaining))
-            connection.receive(minimumIncompleteLength: 1, maximumLength: maxRead) { data, _, isComplete, error in
-                if let data, !data.isEmpty {
-                    guard writeBodyChunk(data) else { return }
-                    if bytesWritten >= totalBytes {
-                        finishUpload()
-                        return
-                    }
-                }
-                if isComplete || error != nil {
-                    abortUpload("Connection interrupted during upload")
-                    return
-                }
-                pumpChunks()
-            }
-        }
-
-        pumpChunks()
     }
 
-    // MARK: - Resumable Chunked Upload Endpoints
+    // MARK: - Resumable Encrypted Chunked Uploads (4 MB AEAD Chunks for 4K/8K Videos & Large Files)
 
     private func handleChunkUploadInit(head: HTTPRequestHead, initialBody: Data, on connection: NWConnection, clientIP: String) {
         guard isAuthorizedMutation(head, clientIP: clientIP) else {
@@ -1437,21 +1279,21 @@ final class HTTPStreamServer {
             return
         }
 
-        readSmallJSONBody(head: head, initialBody: initialBody, on: connection) { [weak self] bodyData, leftover in
+        readExactBody(head: head, initialBody: initialBody, maxBytes: 32_768, on: connection) { [weak self] bodyData, leftover in
             guard let self, let bodyData else {
                 connection.cancel()
                 return
             }
 
-            guard let json = try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any],
+            guard let json = try? self.opticalCipher.openJSONEnvelope(bodyData, aad: "enclavedrop-v2:upload-init"),
                   let filename = json["filename"] as? String,
                   let sizeNumber = json["totalBytes"] as? NSNumber else {
-                self.sendJSON(on: connection, status: "400 Bad Request", payload: ["error": "Missing filename or totalBytes"], closeAfter: true)
+                self.rejectUnauthorized(on: connection, clientIP: clientIP, message: "Invalid or unauthenticated upload-init envelope")
                 return
             }
 
             let totalBytes = sizeNumber.int64Value
-            guard totalBytes >= 0 && totalBytes <= self.maxSingleUploadBytes else {
+            guard totalBytes >= 0 && totalBytes <= self.maxTotalFileBytes else {
                 self.sendJSON(on: connection, status: "413 Content Too Large", payload: ["error": "Invalid or excessive file size"], closeAfter: true)
                 return
             }
@@ -1464,9 +1306,9 @@ final class HTTPStreamServer {
                     clientFileKey: clientKey,
                     destinationDirectory: self.destinationDirectory
                 )
-                self.sendJSON(
+                self.sendSealedJSON(
                     on: connection,
-                    status: "200 OK",
+                    aad: "enclavedrop-v2:upload-init-resp",
                     payload: [
                         "ok": true,
                         "uploadId": status.uploadId,
@@ -1485,7 +1327,7 @@ final class HTTPStreamServer {
         }
     }
 
-    private func handleChunkUploadAppend(head: HTTPRequestHead, initialBody: Data, on connection: NWConnection, clientIP: String) {
+    private func handleEncryptedChunkUploadAppend(head: HTTPRequestHead, initialBody: Data, on connection: NWConnection, clientIP: String) {
         guard isAuthorizedMutation(head, clientIP: clientIP) else {
             rejectUnauthorized(on: connection, clientIP: clientIP, message: "Unauthorized transfer session or missing CSRF token")
             return
@@ -1498,18 +1340,19 @@ final class HTTPStreamServer {
             return
         }
 
-        let chunkLength = head.contentLength
-        guard chunkLength >= 0 && chunkLength <= maxSingleChunkBytes else {
-            sendJSON(on: connection, status: "413 Content Too Large", payload: ["error": "Chunk exceeds maximum allowed size"], closeAfter: true)
+        let wireLength = head.contentLength
+        guard wireLength >= Self.aeadOverheadBytes && wireLength <= maxEncryptedChunkBytes else {
+            sendJSON(on: connection, status: "413 Content Too Large", payload: ["error": "Encrypted chunk size out of bounds"], closeAfter: true)
             return
         }
 
+        let plaintextLength = wireLength - Self.aeadOverheadBytes
         let writer: OpenChunkWriter
         do {
             writer = try chunkManager.openChunkWriter(
                 uploadId: uploadId,
                 expectedOffset: expectedOffset,
-                chunkLength: chunkLength,
+                chunkLength: plaintextLength,
                 destinationDirectory: destinationDirectory
             )
         } catch let chunkErr as ChunkUploadError {
@@ -1538,105 +1381,67 @@ final class HTTPStreamServer {
         }
 
         let chunkStartTime = Date()
-        var lastUIUpdate = Date.distantPast
-        var chunkBytesWritten: Int64 = 0
-        var leftoverForNextRequest = Data()
+        let cipherSnapshot = opticalCipher
 
-        func abortChunkStream(_ reason: String, status: String? = nil) {
-            writer.abortChunk(rollbackToOffset: expectedOffset)
-            delegate?.serverDidUpdateActiveTransfer(nil)
-            if let status {
-                sendJSON(on: connection, status: status, payload: ["error": reason], closeAfter: true)
-            } else {
+        readExactBody(head: head, initialBody: initialBody, maxBytes: Int(maxEncryptedChunkBytes), on: connection) { [weak self] sealedChunk, leftover in
+            guard let self, let sealedChunk else {
+                writer.abortChunk(rollbackToOffset: expectedOffset)
+                self?.delegate?.serverDidUpdateActiveTransfer(nil)
                 connection.cancel()
-            }
-        }
-
-        func finishChunkStream() {
-            do {
-                let committedOffset = try writer.finishChunk()
-                sendJSON(
-                    on: connection,
-                    status: "200 OK",
-                    payload: [
-                        "ok": true,
-                        "receivedBytes": committedOffset
-                    ],
-                    closeAfter: false
-                ) { [weak self] in
-                    self?.readNextHTTPRequest(on: connection, clientIP: clientIP, carryOverBuffer: leftoverForNextRequest)
-                }
-            } catch {
-                abortChunkStream(error.localizedDescription, status: "500 Internal Server Error")
-            }
-        }
-
-        func consumeChunkSlice(_ data: Data) -> Bool {
-            let remainingInChunk = Int(chunkLength - chunkBytesWritten)
-            let sliceToWrite: Data
-            if data.count > remainingInChunk {
-                sliceToWrite = data.subdata(in: 0..<remainingInChunk)
-                leftoverForNextRequest = data.subdata(in: remainingInChunk..<data.count)
-            } else {
-                sliceToWrite = data
+                return
             }
 
-            do {
-                try writer.write(sliceToWrite)
-                chunkBytesWritten += Int64(sliceToWrite.count)
-            } catch {
-                abortChunkStream(error.localizedDescription, status: "500 Internal Server Error")
-                return false
-            }
-
-            let now = Date()
-            if now.timeIntervalSince(lastUIUpdate) >= 0.08 || chunkBytesWritten == chunkLength {
-                lastUIUpdate = now
-                let chunkElapsed = max(0.03, now.timeIntervalSince(chunkStartTime))
-                let speed = (Double(chunkBytesWritten) / 1_048_576.0) / chunkElapsed
-                delegate?.serverDidUpdateActiveTransfer(
-                    ActiveTransferProgress(
-                        id: uploadId,
-                        filename: writer.sanitizedFilename,
-                        direction: .phoneToMac,
-                        bytesTransferred: writer.currentFileOffset,
-                        totalBytes: writer.totalFileBytes,
-                        speedMBps: speed
-                    )
-                )
-            }
-            return true
-        }
-
-        if !initialBody.isEmpty {
-            guard consumeChunkSlice(initialBody) else { return }
-        }
-
-        if chunkBytesWritten >= chunkLength {
-            finishChunkStream()
-            return
-        }
-
-        func pumpChunkNetwork() {
-            let remaining = chunkLength - chunkBytesWritten
-            let maxRead = Int(min(262_144, remaining))
-            connection.receive(minimumIncompleteLength: 1, maximumLength: maxRead) { data, _, isComplete, error in
-                if let data, !data.isEmpty {
-                    guard consumeChunkSlice(data) else { return }
-                    if chunkBytesWritten >= chunkLength {
-                        finishChunkStream()
-                        return
+            let chunkAAD = "enclavedrop-v2:chunk:\(uploadId):\(expectedOffset)"
+            self.heavyWorkQueue.async { [weak self] in
+                guard let self else { return }
+                guard let plainChunk = try? cipherSnapshot.open(sealedChunk, aad: chunkAAD) else {
+                    writer.abortChunk(rollbackToOffset: expectedOffset)
+                    self.queue.async { [weak self] in
+                        self?.delegate?.serverDidUpdateActiveTransfer(nil)
+                        self?.rejectUnauthorized(on: connection, clientIP: clientIP, message: "ChaCha20-Poly1305 chunk authentication tag failed")
                     }
-                }
-                if isComplete || error != nil {
-                    abortChunkStream("Connection lost mid-chunk; rolled back cleanly to \(expectedOffset)")
                     return
                 }
-                pumpChunkNetwork()
+
+                do {
+                    try writer.write(plainChunk)
+                    let committedOffset = try writer.finishChunk()
+                    let elapsed = max(0.01, Date().timeIntervalSince(chunkStartTime))
+                    let speed = (Double(plainChunk.count) / 1_048_576.0) / elapsed
+
+                    self.queue.async { [weak self] in
+                        guard let self else { return }
+                        self.delegate?.serverDidUpdateActiveTransfer(
+                            ActiveTransferProgress(
+                                id: uploadId,
+                                filename: writer.sanitizedFilename,
+                                direction: .phoneToMac,
+                                bytesTransferred: committedOffset,
+                                totalBytes: writer.totalFileBytes,
+                                speedMBps: speed
+                            )
+                        )
+                        self.sendSealedJSON(
+                            on: connection,
+                            aad: "enclavedrop-v2:chunk-resp",
+                            payload: [
+                                "ok": true,
+                                "receivedBytes": committedOffset
+                            ],
+                            closeAfter: false
+                        ) { [weak self] in
+                            self?.readNextHTTPRequest(on: connection, clientIP: clientIP, carryOverBuffer: leftover)
+                        }
+                    }
+                } catch {
+                    writer.abortChunk(rollbackToOffset: expectedOffset)
+                    self.queue.async { [weak self] in
+                        self?.delegate?.serverDidUpdateActiveTransfer(nil)
+                        self?.sendJSON(on: connection, status: "500 Internal Server Error", payload: ["error": error.localizedDescription], closeAfter: true)
+                    }
+                }
             }
         }
-
-        pumpChunkNetwork()
     }
 
     private func handleChunkUploadComplete(head: HTTPRequestHead, initialBody: Data, on connection: NWConnection, clientIP: String) {
@@ -1645,15 +1450,15 @@ final class HTTPStreamServer {
             return
         }
 
-        readSmallJSONBody(head: head, initialBody: initialBody, on: connection) { [weak self] bodyData, leftover in
+        readExactBody(head: head, initialBody: initialBody, maxBytes: 16_384, on: connection) { [weak self] bodyData, leftover in
             guard let self, let bodyData else {
                 connection.cancel()
                 return
             }
 
-            guard let json = try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any],
+            guard let json = try? self.opticalCipher.openJSONEnvelope(bodyData, aad: "enclavedrop-v2:upload-complete"),
                   let uploadId = json["uploadId"] as? String else {
-                self.sendJSON(on: connection, status: "400 Bad Request", payload: ["error": "Missing uploadId"], closeAfter: true)
+                self.rejectUnauthorized(on: connection, clientIP: clientIP, message: "Invalid upload-complete envelope")
                 return
             }
 
@@ -1684,9 +1489,9 @@ final class HTTPStreamServer {
                         guard let self else { return }
                         self.delegate?.serverDidUpdateActiveTransfer(nil)
                         self.delegate?.serverDidCompleteTransfer(completed)
-                        self.sendJSON(
+                        self.sendSealedJSON(
                             on: connection,
-                            status: "200 OK",
+                            aad: "enclavedrop-v2:upload-resp",
                             payload: payload,
                             closeAfter: false
                         ) { [weak self] in
@@ -1722,12 +1527,12 @@ final class HTTPStreamServer {
             return
         }
 
-        readSmallJSONBody(head: head, initialBody: initialBody, on: connection) { [weak self] bodyData, leftover in
+        readExactBody(head: head, initialBody: initialBody, maxBytes: 16_384, on: connection) { [weak self] bodyData, leftover in
             guard let self, let bodyData else {
                 connection.cancel()
                 return
             }
-            if let json = try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any],
+            if let json = try? self.opticalCipher.openJSONEnvelope(bodyData, aad: "enclavedrop-v2:upload-cancel"),
                let uploadId = json["uploadId"] as? String {
                 self.chunkManager.cancelUpload(uploadId: uploadId, destinationDirectory: self.destinationDirectory)
                 self.delegate?.serverDidUpdateActiveTransfer(nil)
@@ -1738,9 +1543,9 @@ final class HTTPStreamServer {
         }
     }
 
-    // MARK: - Thumbnail, Single File & Batch ZIP Streaming Downloads (Capability-Protected)
+    // MARK: - Encrypted Thumbnail, Single File & Batch ZIP Downloads (Mac -> Phone)
 
-    private func handleThumbnailRequest(fileId: String, head: HTTPRequestHead, on connection: NWConnection, clientIP: String) {
+    private func handleEncryptedThumbnailRequest(fileId: String, head: HTTPRequestHead, on connection: NWConnection, clientIP: String) {
         guard isAuthorizedDownload(head, clientIP: clientIP) else {
             rejectUnauthorized(on: connection, clientIP: clientIP, message: "Unauthorized thumbnail request or invalid capability token")
             return
@@ -1751,12 +1556,14 @@ final class HTTPStreamServer {
             return
         }
 
+        let cipherSnapshot = opticalCipher
         heavyWorkQueue.async { [weak self] in
             guard let self else { return }
             let jpeg = self.thumbnailCache.jpegThumbnail(for: sharedFile, maxPixelSize: 160)
+            let sealedThumb = jpeg.flatMap { try? cipherSnapshot.seal($0, aad: "enclavedrop-v2:thumb:\(fileId)") }
             self.queue.async { [weak self] in
                 guard let self else { return }
-                guard let jpeg else {
+                guard let sealedThumb else {
                     self.sendSimpleResponse(on: connection, status: "404 Not Found", contentType: "text/plain", body: Data(), closeAfter: false) { [weak self] in
                         self?.readNextHTTPRequest(on: connection, clientIP: clientIP, carryOverBuffer: Data())
                     }
@@ -1765,9 +1572,9 @@ final class HTTPStreamServer {
                 self.sendSimpleResponse(
                     on: connection,
                     status: "200 OK",
-                    contentType: "image/jpeg",
+                    contentType: "application/octet-stream",
                     extraHeaders: ["Cross-Origin-Resource-Policy": "same-origin"],
-                    body: jpeg,
+                    body: sealedThumb,
                     closeAfter: false
                 ) { [weak self] in
                     self?.readNextHTTPRequest(on: connection, clientIP: clientIP, carryOverBuffer: Data())
@@ -1776,235 +1583,171 @@ final class HTTPStreamServer {
         }
     }
 
-    private func handleBatchZipDownload(head: HTTPRequestHead, on connection: NWConnection, clientIP: String) {
-        guard isAuthorizedDownload(head, clientIP: clientIP) else {
-            rejectUnauthorized(on: connection, clientIP: clientIP, message: "Unauthorized download session or invalid capability token")
+    private func handlePrepareBatchZip(head: HTTPRequestHead, initialBody: Data, on connection: NWConnection, clientIP: String) {
+        guard isAuthorizedMutation(head, clientIP: clientIP) else {
+            rejectUnauthorized(on: connection, clientIP: clientIP, message: "Unauthorized session or missing CSRF token")
             return
         }
 
-        let filesSnapshot = sharedOutgoingFiles
-        guard !filesSnapshot.isEmpty else {
-            sendJSON(on: connection, status: "404 Not Found", payload: ["error": "No shared Mac files to bundle"], closeAfter: true)
-            return
-        }
-
-        heavyWorkQueue.async { [weak self] in
+        readExactBody(head: head, initialBody: initialBody, maxBytes: 4_096, on: connection) { [weak self] _, leftover in
             guard let self else { return }
-            do {
-                let zipURL = try ZipArchiveService.shared.buildBatchBundleZip(files: filesSnapshot)
-                self.queue.async {
-                    self.streamLocalFileToClient(
-                        localURL: zipURL,
-                        downloadName: zipURL.lastPathComponent,
-                        mimeType: "application/zip",
-                        head: head,
-                        on: connection,
-                        clientIP: clientIP
-                    )
-                }
-            } catch {
-                self.queue.async {
-                    self.sendJSON(
-                        on: connection,
-                        status: "500 Internal Server Error",
-                        payload: ["error": error.localizedDescription],
-                        closeAfter: true
-                    )
+            let filesSnapshot = self.sharedOutgoingFiles
+            guard !filesSnapshot.isEmpty else {
+                self.sendJSON(on: connection, status: "404 Not Found", payload: ["error": "No shared Mac files to bundle"], closeAfter: true)
+                return
+            }
+
+            self.heavyWorkQueue.async { [weak self] in
+                guard let self else { return }
+                do {
+                    let zipURL = try ZipArchiveService.shared.buildBatchBundleZip(files: filesSnapshot)
+                    let size = ((try? FileManager.default.attributesOfItem(atPath: zipURL.path)[.size] as? NSNumber)?.int64Value) ?? 0
+                    self.queue.async { [weak self] in
+                        guard let self else { return }
+                        self.preparedBatchZipURL = zipURL
+                        self.sendSealedJSON(
+                            on: connection,
+                            aad: "enclavedrop-v2:batch-zip",
+                            payload: [
+                                "ok": true,
+                                "targetId": "__batch_zip__",
+                                "name": zipURL.lastPathComponent,
+                                "size": size,
+                                "mimeType": "application/zip"
+                            ],
+                            closeAfter: false
+                        ) { [weak self] in
+                            self?.readNextHTTPRequest(on: connection, clientIP: clientIP, carryOverBuffer: leftover)
+                        }
+                    }
+                } catch {
+                    self.queue.async { [weak self] in
+                        self?.sendJSON(on: connection, status: "500 Internal Server Error", payload: ["error": error.localizedDescription], closeAfter: true)
+                    }
                 }
             }
         }
     }
 
-    private func handleStreamingDownload(fileId: String, head: HTTPRequestHead, on connection: NWConnection, clientIP: String) {
+    private func handleEncryptedChunkDownload(targetId: String, head: HTTPRequestHead, on connection: NWConnection, clientIP: String) {
         guard isAuthorizedDownload(head, clientIP: clientIP) else {
             rejectUnauthorized(on: connection, clientIP: clientIP, message: "Unauthorized download session or invalid capability token")
             return
         }
 
-        guard let sharedFile = sharedOutgoingFiles.first(where: { $0.id == fileId }) else {
+        let localURL: URL
+        let displayName: String
+        if targetId == "__batch_zip__" {
+            guard let zipURL = preparedBatchZipURL, FileManager.default.fileExists(atPath: zipURL.path) else {
+                sendJSON(on: connection, status: "404 Not Found", payload: ["error": "Batch ZIP bundle has not been prepared"], closeAfter: true)
+                return
+            }
+            localURL = zipURL
+            displayName = zipURL.lastPathComponent
+        } else if let sharedFile = sharedOutgoingFiles.first(where: { $0.id == targetId }) {
+            localURL = sharedFile.localURL
+            displayName = sharedFile.name
+        } else {
             sendJSON(on: connection, status: "404 Not Found", payload: ["error": "Shared file is no longer in the queue"], closeAfter: true)
             return
         }
 
-        streamLocalFileToClient(
-            localURL: sharedFile.localURL,
-            downloadName: sharedFile.name,
-            mimeType: sharedFile.mimeType,
-            head: head,
-            on: connection,
-            clientIP: clientIP
-        )
-    }
+        let offset = Int64(head.query["offset"] ?? "0") ?? 0
+        let requestedLen = Int64(head.query["len"] ?? "\(Self.defaultOpticalChunkSize)") ?? Self.defaultOpticalChunkSize
+        let clampedLen = max(0, min(8 * 1_048_576, requestedLen))
+        let cipherSnapshot = opticalCipher
+        let chunkStartedAt = Date()
 
-    private func streamLocalFileToClient(
-        localURL: URL,
-        downloadName: String,
-        mimeType: String,
-        head: HTTPRequestHead,
-        on connection: NWConnection,
-        clientIP: String
-    ) {
-        guard let attrs = try? FileManager.default.attributesOfItem(atPath: localURL.path),
-              let fileSizeNumber = attrs[.size] as? NSNumber else {
-            sendJSON(on: connection, status: "404 Not Found", payload: ["error": "File could not be read on Mac"], closeAfter: true)
-            return
-        }
+        heavyWorkQueue.async { [weak self] in
+            guard let self else { return }
+            guard let attrs = try? FileManager.default.attributesOfItem(atPath: localURL.path),
+                  let sizeNumber = attrs[.size] as? NSNumber else {
+                self.queue.async { [weak self] in
+                    self?.sendJSON(on: connection, status: "404 Not Found", payload: ["error": "File could not be read on Mac"], closeAfter: true)
+                }
+                return
+            }
 
-        let totalSize = fileSizeNumber.int64Value
-        var rangeStart: Int64 = 0
-        var rangeEnd: Int64 = max(0, totalSize - 1)
-        var isPartial = false
+            let totalSize = sizeNumber.int64Value
+            guard offset >= 0 && (offset < totalSize || (totalSize == 0 && offset == 0)) else {
+                self.queue.async { [weak self] in
+                    self?.sendJSON(on: connection, status: "416 Range Not Satisfiable", payload: ["error": "Offset out of range"], closeAfter: true)
+                }
+                return
+            }
 
-        if let rangeHeader = head.headers["range"], rangeHeader.lowercased().hasPrefix("bytes=") && totalSize > 0 {
-            let spec = rangeHeader.dropFirst("bytes=".count).split(separator: ",", maxSplits: 1).first ?? ""
-            let bounds = spec.split(separator: "-", maxSplits: 1, omittingEmptySubsequences: false)
-            if bounds.count == 2 {
-                let startStr = String(bounds[0]).trimmingCharacters(in: .whitespaces)
-                let endStr = String(bounds[1]).trimmingCharacters(in: .whitespaces)
-                if let s = Int64(startStr), s >= 0, s < totalSize {
-                    rangeStart = s
-                    if let e = Int64(endStr), e >= s {
-                        rangeEnd = min(totalSize - 1, e)
+            let sliceLen = Int(min(clampedLen, max(0, totalSize - offset)))
+            var plainSlice = Data()
+            if sliceLen > 0 {
+                guard let handle = try? FileHandle(forReadingFrom: localURL) else {
+                    self.queue.async { [weak self] in
+                        self?.sendJSON(on: connection, status: "500 Internal Server Error", payload: ["error": "Cannot open file handle"], closeAfter: true)
                     }
-                    isPartial = true
-                } else if startStr.isEmpty, let suffixLen = Int64(endStr), suffixLen > 0 {
-                    rangeStart = max(0, totalSize - suffixLen)
-                    rangeEnd = totalSize - 1
-                    isPartial = true
-                } else {
-                    sendSimpleResponse(
-                        on: connection,
-                        status: "416 Range Not Satisfiable",
-                        contentType: "text/plain",
-                        extraHeaders: ["Content-Range": "bytes */\(totalSize)"],
-                        body: Data(),
-                        closeAfter: true
-                    )
                     return
                 }
+                if offset > 0 {
+                    try? handle.seek(toOffset: UInt64(offset))
+                }
+                plainSlice = (try? handle.read(upToCount: sliceLen)) ?? Data()
+                try? handle.close()
             }
-        }
 
-        guard let fileHandle = try? FileHandle(forReadingFrom: localURL) else {
-            sendJSON(on: connection, status: "500 Internal Server Error", payload: ["error": "Cannot open file handle"], closeAfter: true)
-            return
-        }
-
-        if rangeStart > 0 {
-            try? fileHandle.seek(toOffset: UInt64(rangeStart))
-        }
-
-        let bytesToSend: Int64 = totalSize == 0 ? 0 : (rangeEnd - rangeStart + 1)
-        let asciiFallback = downloadName.unicodeScalars
-            .map { $0.isASCII && $0 != "\"" && $0 != "\\" ? Character($0) : "_" }
-        let asciiName = String(asciiFallback)
-        let encodedUTF8 = downloadName.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? asciiName
-
-        var responseLines: [String] = []
-        responseLines.append(isPartial ? "HTTP/1.1 206 Partial Content" : "HTTP/1.1 200 OK")
-        responseLines.append("Content-Type: \(mimeType)")
-        responseLines.append("Content-Length: \(bytesToSend)")
-        responseLines.append("Accept-Ranges: bytes")
-        if isPartial {
-            responseLines.append("Content-Range: bytes \(rangeStart)-\(rangeEnd)/\(totalSize)")
-        }
-        responseLines.append("Content-Disposition: attachment; filename=\"\(asciiName)\"; filename*=UTF-8''\(encodedUTF8)")
-        responseLines.append("X-Content-Type-Options: nosniff")
-        responseLines.append("Cross-Origin-Resource-Policy: same-origin")
-        responseLines.append("Cache-Control: no-store, no-cache, must-revalidate, private")
-        responseLines.append("Pragma: no-cache")
-        responseLines.append("Connection: keep-alive")
-        responseLines.append("\r\n")
-
-        let headerData = Data(responseLines.joined(separator: "\r\n").utf8)
-        let transferId = UUID().uuidString
-        let startTime = Date()
-        var lastUIUpdate = Date.distantPast
-        var sentCount: Int64 = 0
-        var hasher = SHA256()
-
-        connection.send(content: headerData, completion: .contentProcessed { [weak self] err in
-            guard let self else {
-                try? fileHandle.close()
-                return
-            }
-            if err != nil {
-                try? fileHandle.close()
-                connection.cancel()
+            let aad = "enclavedrop-v2:dl:\(targetId):\(offset)"
+            guard let sealedSlice = try? cipherSnapshot.seal(plainSlice, aad: aad) else {
+                self.queue.async { [weak self] in
+                    self?.sendJSON(on: connection, status: "500 Internal Server Error", payload: ["error": "Encryption failure"], closeAfter: true)
+                }
                 return
             }
 
-            if bytesToSend == 0 {
-                try? fileHandle.close()
-                self.readNextHTTPRequest(on: connection, clientIP: clientIP, carryOverBuffer: Data())
-                return
-            }
+            let newEndOffset = offset + Int64(plainSlice.count)
+            let isFinalChunk = (newEndOffset >= totalSize)
+            let elapsed = max(0.005, Date().timeIntervalSince(chunkStartedAt))
+            let speedMBps = (Double(plainSlice.count) / 1_048_576.0) / elapsed
+            let fullSHA = isFinalChunk ? ((try? NetworkUtils.sha256Hex(of: localURL)) ?? "") : ""
 
-            func sendNextChunk() {
-                let remaining = bytesToSend - sentCount
-                if remaining <= 0 {
-                    try? fileHandle.close()
+            self.queue.async { [weak self] in
+                guard let self else { return }
+                if isFinalChunk {
                     self.delegate?.serverDidUpdateActiveTransfer(nil)
-                    if !isPartial || (rangeStart == 0 && rangeEnd == totalSize - 1) {
-                        let digestHex = hasher.finalize().map { String(format: "%02x", $0) }.joined()
-                        let elapsed = max(0.001, Date().timeIntervalSince(startTime))
-                        let speed = (Double(sentCount) / 1_048_576.0) / elapsed
-                        self.delegate?.serverDidCompleteTransfer(
-                            CompletedTransferItem(
-                                filename: downloadName,
-                                sizeBytes: sentCount,
-                                direction: .macToPhone,
-                                sha256Short: String(digestHex.prefix(16)),
-                                savedURL: localURL,
-                                averageSpeedMBps: speed
-                            )
+                    self.delegate?.serverDidCompleteTransfer(
+                        CompletedTransferItem(
+                            filename: displayName,
+                            sizeBytes: totalSize,
+                            direction: .macToPhone,
+                            sha256Short: String(fullSHA.prefix(16)),
+                            savedURL: localURL,
+                            averageSpeedMBps: speedMBps
                         )
-                    }
-                    self.readNextHTTPRequest(on: connection, clientIP: clientIP, carryOverBuffer: Data())
-                    return
-                }
-
-                let readLen = Int(min(262_144, remaining))
-                guard let chunk = try? fileHandle.read(upToCount: readLen), !chunk.isEmpty else {
-                    try? fileHandle.close()
-                    self.delegate?.serverDidUpdateActiveTransfer(nil)
-                    connection.cancel()
-                    return
-                }
-
-                hasher.update(data: chunk)
-                sentCount += Int64(chunk.count)
-
-                let now = Date()
-                if now.timeIntervalSince(lastUIUpdate) >= 0.08 || sentCount == bytesToSend {
-                    lastUIUpdate = now
-                    let elapsed = max(0.05, now.timeIntervalSince(startTime))
-                    let speed = (Double(sentCount) / 1_048_576.0) / elapsed
+                    )
+                } else {
                     self.delegate?.serverDidUpdateActiveTransfer(
                         ActiveTransferProgress(
-                            id: transferId,
-                            filename: downloadName,
+                            id: targetId,
+                            filename: displayName,
                             direction: .macToPhone,
-                            bytesTransferred: rangeStart + sentCount,
+                            bytesTransferred: newEndOffset,
                             totalBytes: totalSize,
-                            speedMBps: speed
+                            speedMBps: speedMBps
                         )
                     )
                 }
 
-                connection.send(content: chunk, completion: .contentProcessed { sendErr in
-                    if sendErr != nil {
-                        try? fileHandle.close()
-                        self.delegate?.serverDidUpdateActiveTransfer(nil)
-                        connection.cancel()
-                        return
-                    }
-                    sendNextChunk()
-                })
+                self.sendSimpleResponse(
+                    on: connection,
+                    status: "200 OK",
+                    contentType: "application/octet-stream",
+                    extraHeaders: [
+                        "X-Total-Size": "\(totalSize)",
+                        "Cross-Origin-Resource-Policy": "same-origin"
+                    ],
+                    body: sealedSlice,
+                    closeAfter: false
+                ) { [weak self] in
+                    self?.readNextHTTPRequest(on: connection, clientIP: clientIP, carryOverBuffer: Data())
+                }
             }
-
-            sendNextChunk()
-        })
+        }
     }
 
     // MARK: - HTTP Response Helpers

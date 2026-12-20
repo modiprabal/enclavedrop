@@ -65,14 +65,12 @@ struct MainWindowView: View {
                         .padding(.vertical, 2)
                         .background(Color.blue.opacity(0.14), in: Capsule())
                         .foregroundStyle(.blue)
-                    if vm.signedByPrivateCA {
-                        Text("Trusted CA")
-                            .font(.caption2.weight(.semibold))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Color.green.opacity(0.16), in: Capsule())
-                            .foregroundStyle(.green)
-                    }
+                    Text("Optical E2EE")
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.green.opacity(0.16), in: Capsule())
+                        .foregroundStyle(.green)
                 }
                 Text(statusSubtitle)
                     .font(.caption)
@@ -130,12 +128,12 @@ struct MainWindowView: View {
         case .stopped:
             return "Offline (Zero open ports on your Mac)"
         case .starting:
-            return "Generating ephemeral in-memory TLS identity..."
+            return "Generating ephemeral 256-bit Optical ChaCha20-Poly1305 session key..."
         case .listening(let port):
             if let paired = vm.pairedSession {
-                return "Paired & Encrypted with \(paired.deviceLabel) (\(paired.clientIP)) on port \(port)"
+                return "Paired & E2EE Sealed with \(paired.deviceLabel) (\(paired.clientIP)) on port \(port)"
             }
-            return "Listening over TLS 1.3 on port \(port) - Waiting for QR scan (Zero internet calls)"
+            return "Optical ChaCha20-Poly1305 E2EE ready on port \(port) - Waiting for QR scan (Zero internet calls)"
         case .error(let msg):
             return msg
         }
@@ -212,7 +210,7 @@ struct MainWindowView: View {
         .background(Color.blue.opacity(0.06))
     }
 
-    // MARK: - Left Column (Pairing, Media Rules & Private CA Security)
+    // MARK: - Left Column (Pairing, Media Rules & Optical E2EE Security)
 
     private var leftConnectionColumn: some View {
         ScrollView {
@@ -224,7 +222,7 @@ struct MainWindowView: View {
                 }
 
                 destinationAndMediaRulesCard
-                privateCASecurityCard
+                opticalE2EESecurityCard
             }
             .padding(16)
         }
@@ -248,21 +246,14 @@ struct MainWindowView: View {
                 Button {
                     vm.rotateNewQRSession()
                 } label: {
-                    Label("Rotate One-Time QR", systemImage: "key.radiowaves.forward")
+                    Label("Rotate Optical Key & QR", systemImage: "key.radiowaves.forward")
                 }
                 .controlSize(.small)
 
-                if vm.signedByPrivateCA {
-                    Text("Signed by your Personal Root CA. Phones with your CA installed connect with zero TLS warnings.")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                } else {
-                    Text("First scan per session: tap Advanced -> Proceed in Chrome/Samsung Internet, or enable Personal CA below for zero warnings.")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                }
+                Text("Zero browser warnings & zero phone certificates (100% UPI & banking-app safe). Your 256-bit ChaCha20-Poly1305 key transfers optically via QR.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
             } else if case .stopped = vm.serverState {
                 VStack(spacing: 10) {
                     Image(systemName: "power.circle")
@@ -386,66 +377,30 @@ struct MainWindowView: View {
         .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 12))
     }
 
-    private var privateCASecurityCard: some View {
+    private var opticalE2EESecurityCard: some View {
         VStack(alignment: .leading, spacing: 9) {
-            Label("Zero-Warning TLS & Security", systemImage: "checkmark.seal.text.page.fill")
+            Label("Optical ChaCha20-Poly1305 E2EE", systemImage: "lock.shield.fill")
                 .font(.subheadline.weight(.semibold))
 
-            if vm.privateCAStatus.isInstalled {
-                Text("Personal Root CA Active (\(vm.privateCAStatus.fingerprintSHA256.prefix(14))...)")
-                    .font(.caption)
-                    .foregroundStyle(.green)
+            Text("Zero CA certificates installed & zero Developer Options needed. Safe for strict UPI and banking apps.")
+                .font(.caption)
+                .foregroundStyle(.green)
 
-                Text("Once paired, open 'Zero TLS Warnings Setup' on your phone to install EnclaveDrop-Personal-CA.crt once.")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-
-                HStack(spacing: 8) {
-                    Button("Reveal .crt") {
-                        vm.revealPersonalCACertificate()
-                    }
-                    .controlSize(.small)
-
-                    Button("Rotate CA") {
-                        vm.enableOrRotatePersonalCA()
-                    }
-                    .controlSize(.small)
-
-                    Button("Remove", role: .destructive) {
-                        vm.disablePersonalCA()
-                    }
-                    .controlSize(.small)
-                }
-            } else {
-                Text("Generate your private Mac CA once (restricted strictly to private LAN IPs) so mobile browsers trust future sessions with zero warnings.")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-
-                Button {
-                    vm.enableOrRotatePersonalCA()
-                } label: {
-                    Label("Generate Personal Local CA", systemImage: "key.fill")
-                }
-                .controlSize(.small)
-            }
-
-            if let caErr = vm.caErrorMessage {
-                Text(caErr)
-                    .font(.caption2)
-                    .foregroundStyle(.red)
-            }
+            Text("Your 256-bit master key travels strictly via the optical QR # fragment (never sent over Wi-Fi) and seals every file chunk, filename, thumbnail, and clipboard message with RFC 8439 AEAD.")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
 
             Divider()
 
             Toggle("Auto-stop server after 15m idle", isOn: $vm.autoStopOnIdle)
                 .font(.caption)
 
-            if !vm.tlsFingerprint.isEmpty {
+            if !vm.opticalKeyFingerprint.isEmpty {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Session TLS SHA-256 (first 16B):")
+                    Text("Optical Key SHA-256 (first 16B):")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
-                    Text(vm.tlsFingerprint)
+                    Text(vm.opticalKeyFingerprint)
                         .font(.system(size: 10, design: .monospaced))
                         .textSelection(.enabled)
                 }

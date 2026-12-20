@@ -25,7 +25,7 @@ enum MobileWebUI {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
   <link rel="icon" type="image/svg+xml" href="/icon.svg">
-  <title>EnclaveDrop | 100% Offline Encrypted Transfer</title>
+  <title>EnclaveDrop | Optical-Key E2EE Vault</title>
   <style nonce="__CSP_NONCE__">
     :root {
       color-scheme: light dark;
@@ -100,9 +100,7 @@ enum MobileWebUI {
       }
     }
 
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     body {
       margin: 0;
@@ -226,14 +224,8 @@ enum MobileWebUI {
       font-family: inherit;
     }
 
-    button:active, .btn-link:active {
-      transform: scale(0.98);
-    }
-
-    button:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
+    button:active, .btn-link:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
 
     .btn-primary {
       background: var(--brand);
@@ -312,9 +304,7 @@ enum MobileWebUI {
       display: block;
     }
 
-    progress::-webkit-progress-bar {
-      background: transparent;
-    }
+    progress::-webkit-progress-bar { background: transparent; }
 
     progress::-webkit-progress-value {
       background: var(--brand);
@@ -366,10 +356,7 @@ enum MobileWebUI {
       background: var(--border);
     }
 
-    .file-meta {
-      min-width: 0;
-      flex: 1;
-    }
+    .file-meta { min-width: 0; flex: 1; }
 
     .file-name {
       font-size: 0.89rem;
@@ -407,9 +394,7 @@ enum MobileWebUI {
       white-space: nowrap;
     }
 
-    .status-pill.skipped {
-      color: var(--warn);
-    }
+    .status-pill.skipped { color: var(--warn); }
 
     .clip-textarea {
       width: 100%;
@@ -434,25 +419,6 @@ enum MobileWebUI {
       overflow-y: auto;
     }
 
-    details.ca-guide {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px 15px;
-      font-size: 0.84rem;
-    }
-
-    details.ca-guide summary {
-      font-weight: 650;
-      cursor: pointer;
-    }
-
-    details.ca-guide ol {
-      margin: 10px 0 12px;
-      padding-left: 20px;
-      color: var(--muted);
-    }
-
     .empty-note {
       text-align: center;
       padding: 15px 10px;
@@ -471,9 +437,7 @@ enum MobileWebUI {
       font-weight: 550;
     }
 
-    [hidden] {
-      display: none !important;
-    }
+    [hidden] { display: none !important; }
 
     footer {
       text-align: center;
@@ -494,7 +458,7 @@ enum MobileWebUI {
       </div>
       <div>
         <h1>EnclaveDrop</h1>
-        <p class="subtitle" id="conn-subtitle">100% Offline TLS 1.3 Vault</p>
+        <p class="subtitle" id="conn-subtitle">Optical-Key ChaCha20-Poly1305 E2EE</p>
       </div>
     </div>
     <button type="button" id="disconnect-btn" class="btn-danger-outline" hidden>Disconnect</button>
@@ -507,7 +471,7 @@ enum MobileWebUI {
     <section id="view-unpaired" class="card" aria-labelledby="unpaired-heading">
       <h2 id="unpaired-heading">Scan QR Code on Your Mac</h2>
       <p class="desc" id="unpaired-desc">
-        Open EnclaveDrop on your Mac and scan the one-time QR code with your phone or tablet camera to start an offline encrypted session.
+        Open EnclaveDrop on your Mac and scan the one-time QR code with your phone or tablet camera. The 256-bit encryption key transfers optically from your screen and never travels over Wi-Fi.
       </p>
     </section>
 
@@ -518,7 +482,7 @@ enum MobileWebUI {
         Confirm that the 6-digit security code below matches your Mac screen, then click <strong>Approve</strong> on your Mac:
       </p>
       <div class="code-badge" id="verification-code-box">---</div>
-      <p class="desc">Transfers stay locked until approved on your Mac.</p>
+      <p class="desc">Optical 256-bit ChaCha20-Poly1305 key verified. Transfers unlock upon Mac approval.</p>
     </section>
 
     <!-- State 3: Paired Workspace -->
@@ -526,7 +490,7 @@ enum MobileWebUI {
       <!-- Section A: Phone to Mac -->
       <section class="card" aria-labelledby="send-heading">
         <h2 id="send-heading">Send to Mac</h2>
-        <p class="desc" id="send-mode-desc">Streams original photos, RAW images, and 4K/8K videos with 16 MB chunked auto-resume and SHA-256 deduplication.</p>
+        <p class="desc" id="send-mode-desc">End-to-end encrypted 4 MB ChaCha20-Poly1305 chunks with auto-resume and SHA-256 deduplication.</p>
 
         <input type="file" id="media-input" class="sr-only-input" multiple accept="image/*,video/*,.dng">
         <input type="file" id="any-file-input" class="sr-only-input" multiple>
@@ -542,12 +506,12 @@ enum MobileWebUI {
 
         <div id="active-upload-box" class="progress-box" hidden>
           <div class="progress-header">
-            <label for="upload-progress" class="progress-filename" id="upload-label">Uploading...</label>
+            <label for="upload-progress" class="progress-filename" id="upload-label">Encrypting &amp; Sending...</label>
             <span class="progress-stats" id="upload-percent">0%</span>
           </div>
           <progress id="upload-progress" max="100" value="0"></progress>
           <div class="progress-footer">
-            <span id="upload-speed-eta">Preparing stream...</span>
+            <span id="upload-speed-eta">Preparing encrypted stream...</span>
             <button type="button" id="cancel-upload-btn" class="btn-danger-outline">Cancel</button>
           </div>
         </div>
@@ -562,9 +526,21 @@ enum MobileWebUI {
       <section class="card" style="margin-top: 15px;" aria-labelledby="receive-heading">
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px;">
           <h2 id="receive-heading" style="margin: 0;">Receive from Mac</h2>
-          <a id="download-zip-link" href="/api/download-all.zip" class="btn-link btn-secondary btn-compact" hidden>Save All as ZIP</a>
+          <button type="button" id="download-zip-btn" class="btn-secondary btn-compact" hidden>Save All as ZIP</button>
         </div>
-        <p class="desc">Files and folders you drop into EnclaveDrop on your Mac appear here with thumbnails and native Share Sheet support.</p>
+        <p class="desc">Files and folders dropped onto EnclaveDrop on your Mac decrypt locally on your device before saving.</p>
+
+        <div id="active-download-box" class="progress-box" style="margin-bottom: 12px; margin-top: 0;" hidden>
+          <div class="progress-header">
+            <label for="download-progress" class="progress-filename" id="download-label">Decrypting...</label>
+            <span class="progress-stats" id="download-percent">0%</span>
+          </div>
+          <progress id="download-progress" max="100" value="0"></progress>
+          <div class="progress-footer">
+            <span id="download-speed-text">Verifying Poly1305 tags...</span>
+          </div>
+        </div>
+
         <div id="mac-files-empty" class="empty-note">No files queued on your Mac yet. Drag files or folders onto EnclaveDrop on your Mac.</div>
         <ul id="mac-files-list" class="file-list" hidden></ul>
       </section>
@@ -575,7 +551,7 @@ enum MobileWebUI {
           <h2 id="clip-heading" style="margin: 0;">Encrypted Clipboard &amp; Links</h2>
           <button type="button" id="clear-clip-btn" class="btn-danger-outline" hidden>Clear All</button>
         </div>
-        <p class="desc">Share links, OTPs, or notes in session RAM. Wiped immediately on disconnect.</p>
+        <p class="desc">ChaCha20-Poly1305 encrypted text pad in session RAM. Wiped immediately on disconnect.</p>
         <label for="clip-input" class="sr-only-input">Clipboard text to send</label>
         <textarea id="clip-input" class="clip-textarea" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Paste a link or type text to beam to your Mac..."></textarea>
         <div class="btn-grid" style="margin-bottom: 10px;">
@@ -585,25 +561,225 @@ enum MobileWebUI {
         <ul id="clip-list" class="file-list" hidden></ul>
       </section>
     </div>
-
-    <!-- Optional Zero-Warning Personal Root CA Guide -->
-    <details id="ca-guide-box" class="ca-guide" hidden>
-      <summary>Zero TLS Warnings Setup (One-Time Personal CA)</summary>
-      <ol>
-        <li>Tap <strong>Download Personal CA (.crt)</strong> below.</li>
-        <li>On Android, open <strong>Settings -&gt; Security and privacy -&gt; More security settings -&gt; Install from device storage -&gt; CA certificate</strong> (tap <em>Install anyway</em>).</li>
-        <li>Select <code>EnclaveDrop-Personal-CA.crt</code> from Downloads. Future EnclaveDrop sessions connect with a trusted HTTPS padlock and zero browser warnings.</li>
-      </ol>
-      <a id="ca-download-link" href="/api/ca.crt" class="btn-link btn-secondary btn-compact" download="EnclaveDrop-Personal-CA.crt">Download Personal CA (.crt)</a>
-    </details>
   </main>
 
   <footer>
-    100% Offline - Never Connects to the Internet &bull; Zero Cloud &bull; Zero Developer Options Required
+    100% Offline - Zero Internet Calls &bull; Zero Phone Certificates &bull; 100% UPI &amp; Banking-App Safe
   </footer>
 
   <script nonce="__CSP_NONCE__">
     (() => {
+      // =====================================================================
+      // Pure RFC 8439 ChaCha20-Poly1305 AEAD (Interoperable with Apple CryptoKit.ChaChaPoly)
+      // Runs natively in any browser context without requiring HTTPS or certificates.
+      // =====================================================================
+      const textEncoder = new TextEncoder();
+      const textDecoder = new TextDecoder();
+
+      function rotl32(v, c) { return ((v << c) | (v >>> (32 - c))) >>> 0; }
+
+      function chacha20Block(key32, counter, nonce12, outBytes) {
+        const s = new Uint32Array(16);
+        s[0] = 0x61707865; s[1] = 0x3320646e; s[2] = 0x79622d32; s[3] = 0x6b206574;
+        for (let i = 0; i < 8; i++) s[4 + i] = key32[i];
+        s[12] = counter >>> 0;
+        s[13] = nonce12[0]; s[14] = nonce12[1]; s[15] = nonce12[2];
+
+        const w = new Uint32Array(s);
+        for (let r = 0; r < 10; r++) {
+          w[0] = (w[0] + w[4]) >>> 0; w[12] = rotl32(w[12] ^ w[0], 16);
+          w[8] = (w[8] + w[12]) >>> 0; w[4] = rotl32(w[4] ^ w[8], 12);
+          w[0] = (w[0] + w[4]) >>> 0; w[12] = rotl32(w[12] ^ w[0], 8);
+          w[8] = (w[8] + w[12]) >>> 0; w[4] = rotl32(w[4] ^ w[8], 7);
+
+          w[1] = (w[1] + w[5]) >>> 0; w[13] = rotl32(w[13] ^ w[1], 16);
+          w[9] = (w[9] + w[13]) >>> 0; w[5] = rotl32(w[5] ^ w[9], 12);
+          w[1] = (w[1] + w[5]) >>> 0; w[13] = rotl32(w[13] ^ w[1], 8);
+          w[9] = (w[9] + w[13]) >>> 0; w[5] = rotl32(w[5] ^ w[9], 7);
+
+          w[2] = (w[2] + w[6]) >>> 0; w[14] = rotl32(w[14] ^ w[2], 16);
+          w[10] = (w[10] + w[14]) >>> 0; w[6] = rotl32(w[6] ^ w[10], 12);
+          w[2] = (w[2] + w[6]) >>> 0; w[14] = rotl32(w[14] ^ w[2], 8);
+          w[10] = (w[10] + w[14]) >>> 0; w[6] = rotl32(w[6] ^ w[10], 7);
+
+          w[3] = (w[3] + w[7]) >>> 0; w[15] = rotl32(w[15] ^ w[3], 16);
+          w[11] = (w[11] + w[15]) >>> 0; w[7] = rotl32(w[7] ^ w[11], 12);
+          w[3] = (w[3] + w[7]) >>> 0; w[15] = rotl32(w[15] ^ w[3], 8);
+          w[11] = (w[11] + w[15]) >>> 0; w[7] = rotl32(w[7] ^ w[11], 7);
+
+          w[0] = (w[0] + w[5]) >>> 0; w[15] = rotl32(w[15] ^ w[0], 16);
+          w[10] = (w[10] + w[15]) >>> 0; w[5] = rotl32(w[5] ^ w[10], 12);
+          w[0] = (w[0] + w[5]) >>> 0; w[15] = rotl32(w[15] ^ w[0], 8);
+          w[10] = (w[10] + w[15]) >>> 0; w[5] = rotl32(w[5] ^ w[10], 7);
+
+          w[1] = (w[1] + w[6]) >>> 0; w[12] = rotl32(w[12] ^ w[1], 16);
+          w[11] = (w[11] + w[12]) >>> 0; w[6] = rotl32(w[6] ^ w[11], 12);
+          w[1] = (w[1] + w[6]) >>> 0; w[12] = rotl32(w[12] ^ w[1], 8);
+          w[11] = (w[11] + w[12]) >>> 0; w[6] = rotl32(w[6] ^ w[11], 7);
+
+          w[2] = (w[2] + w[7]) >>> 0; w[13] = rotl32(w[13] ^ w[2], 16);
+          w[8] = (w[8] + w[13]) >>> 0; w[7] = rotl32(w[7] ^ w[8], 12);
+          w[2] = (w[2] + w[7]) >>> 0; w[13] = rotl32(w[13] ^ w[2], 8);
+          w[8] = (w[8] + w[13]) >>> 0; w[7] = rotl32(w[7] ^ w[8], 7);
+
+          w[3] = (w[3] + w[4]) >>> 0; w[14] = rotl32(w[14] ^ w[3], 16);
+          w[9] = (w[9] + w[14]) >>> 0; w[4] = rotl32(w[4] ^ w[9], 12);
+          w[3] = (w[3] + w[4]) >>> 0; w[14] = rotl32(w[14] ^ w[3], 8);
+          w[9] = (w[9] + w[14]) >>> 0; w[4] = rotl32(w[4] ^ w[9], 7);
+        }
+        const dv = new DataView(outBytes.buffer, outBytes.byteOffset, 64);
+        for (let i = 0; i < 16; i++) dv.setUint32(i * 4, (w[i] + s[i]) >>> 0, true);
+      }
+
+      function readU32LE(bytes) {
+        const out = new Uint32Array(bytes.length >>> 2);
+        const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        for (let i = 0; i < out.length; i++) out[i] = dv.getUint32(i * 4, true);
+        return out;
+      }
+
+      function chacha20Crypt(keyBytes, counter, nonceBytes, input, out, outOffset) {
+        const key32 = readU32LE(keyBytes);
+        const nonce32 = readU32LE(nonceBytes);
+        const block = new Uint8Array(64);
+        let pos = 0;
+        let ctr = counter >>> 0;
+        const len = input.length;
+        while (pos < len) {
+          chacha20Block(key32, ctr, nonce32, block);
+          ctr = (ctr + 1) >>> 0;
+          const rem = Math.min(64, len - pos);
+          for (let i = 0; i < rem; i++) {
+            out[outOffset + pos + i] = input[pos + i] ^ block[i];
+          }
+          pos += rem;
+        }
+      }
+
+      function poly1305Tag(otk32, aad, ctBuf, ctOffset, ctLen) {
+        const rBytes = Uint8Array.from(otk32.subarray(0, 16));
+        rBytes[3] &= 15; rBytes[7] &= 15; rBytes[11] &= 15; rBytes[15] &= 15;
+        rBytes[4] &= 252; rBytes[8] &= 252; rBytes[12] &= 252;
+        let r = 0n;
+        for (let i = 15; i >= 0; i--) r = (r << 8n) | BigInt(rBytes[i]);
+        let s = 0n;
+        for (let i = 15; i >= 0; i--) s = (s << 8n) | BigInt(otk32[16 + i]);
+        const P = (1n << 130n) - 5n;
+        let acc = 0n;
+
+        function feedPadded(buf, start, len) {
+          const dv = new DataView(buf.buffer, buf.byteOffset + start, len);
+          let pos = 0;
+          const full = len - (len % 16);
+          while (pos < full) {
+            const n = dv.getBigUint64(pos, true) | (dv.getBigUint64(pos + 8, true) << 64n) | (1n << 128n);
+            acc = ((acc + n) * r) % P;
+            pos += 16;
+          }
+          if (pos < len) {
+            const tail = new Uint8Array(16);
+            tail.set(buf.subarray(start + pos, start + len));
+            const tdv = new DataView(tail.buffer);
+            const n = tdv.getBigUint64(0, true) | (tdv.getBigUint64(8, true) << 64n) | (1n << 128n);
+            acc = ((acc + n) * r) % P;
+          }
+        }
+
+        if (aad.length > 0) feedPadded(aad, 0, aad.length);
+        if (ctLen > 0) feedPadded(ctBuf, ctOffset, ctLen);
+
+        const lenBuf = new Uint8Array(16);
+        const ldv = new DataView(lenBuf.buffer);
+        ldv.setBigUint64(0, BigInt(aad.length), true);
+        ldv.setBigUint64(8, BigInt(ctLen), true);
+        feedPadded(lenBuf, 0, 16);
+
+        const tagVal = (acc + s) & ((1n << 128n) - 1n);
+        const tag = new Uint8Array(16);
+        const tdv = new DataView(tag.buffer);
+        tdv.setBigUint64(0, tagVal & 0xffffffffffffffffn, true);
+        tdv.setBigUint64(8, tagVal >> 64n, true);
+        return tag;
+      }
+
+      function sealBytes(key32, plaintextBytes, aadString) {
+        const aadBytes = textEncoder.encode(aadString);
+        const nonce = new Uint8Array(12);
+        crypto.getRandomValues(nonce);
+        const out = new Uint8Array(12 + plaintextBytes.length + 16);
+        out.set(nonce, 0);
+
+        const block0 = new Uint8Array(64);
+        chacha20Block(readU32LE(key32), 0, readU32LE(nonce), block0);
+        chacha20Crypt(key32, 1, nonce, plaintextBytes, out, 12);
+        const tag = poly1305Tag(block0.subarray(0, 32), aadBytes, out, 12, plaintextBytes.length);
+        out.set(tag, 12 + plaintextBytes.length);
+        return out;
+      }
+
+      function openBytes(key32, combinedBytes, aadString) {
+        if (!key32 || combinedBytes.length < 28) {
+          throw new Error('Encrypted packet truncated or optical key missing.');
+        }
+        const aadBytes = textEncoder.encode(aadString);
+        const nonce = combinedBytes.subarray(0, 12);
+        const ctLen = combinedBytes.length - 28;
+        const tagOffset = 12 + ctLen;
+
+        const block0 = new Uint8Array(64);
+        chacha20Block(readU32LE(key32), 0, readU32LE(nonce), block0);
+        const expectedTag = poly1305Tag(block0.subarray(0, 32), aadBytes, combinedBytes, 12, ctLen);
+        let diff = 0;
+        for (let i = 0; i < 16; i++) diff |= expectedTag[i] ^ combinedBytes[tagOffset + i];
+        if (diff !== 0) {
+          throw new Error('ChaCha20-Poly1305 authentication tag mismatch.');
+        }
+
+        const pt = new Uint8Array(ctLen);
+        chacha20Crypt(key32, 1, nonce, combinedBytes.subarray(12, 12 + ctLen), pt, 0);
+        return pt;
+      }
+
+      function bytesToBase64(bytes) {
+        let bin = '';
+        const chunk = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunk) {
+          bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+        }
+        return btoa(bin);
+      }
+
+      function base64ToBytes(b64) {
+        const bin = atob(b64);
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+      }
+
+      function base64URLToBytes(b64url) {
+        let s = b64url.replace(/-/g, '+').replace(/_/g, '/');
+        while (s.length % 4 !== 0) s += '=';
+        return base64ToBytes(s);
+      }
+
+      function sealJSONEnvelope(key32, obj, aadString) {
+        const pt = textEncoder.encode(JSON.stringify(obj));
+        const sealed = sealBytes(key32, pt, aadString);
+        return JSON.stringify({ box: bytesToBase64(sealed) });
+      }
+
+      function openJSONEnvelopeObject(key32, respObj, aadString) {
+        if (!respObj || typeof respObj.box !== 'string') {
+          throw new Error('Missing encrypted envelope box.');
+        }
+        const combined = base64ToBytes(respObj.box);
+        const pt = openBytes(key32, combined, aadString);
+        return JSON.parse(textDecoder.decode(pt));
+      }
+
+      // =====================================================================
+      // UI & Encrypted Session Controller
+      // =====================================================================
       const viewUnpaired = document.getElementById('view-unpaired');
       const unpairedDesc = document.getElementById('unpaired-desc');
       const viewPending = document.getElementById('view-pending');
@@ -612,8 +788,6 @@ enum MobileWebUI {
       const disconnectBtn = document.getElementById('disconnect-btn');
       const connSubtitle = document.getElementById('conn-subtitle');
       const announcer = document.getElementById('live-announcer');
-      const caGuideBox = document.getElementById('ca-guide-box');
-      const caDownloadLink = document.getElementById('ca-download-link');
       const sendModeDesc = document.getElementById('send-mode-desc');
 
       const mediaInput = document.getElementById('media-input');
@@ -631,9 +805,15 @@ enum MobileWebUI {
       const sentHistoryWrap = document.getElementById('sent-history-wrap');
       const sentList = document.getElementById('sent-list');
 
+      const activeDownloadBox = document.getElementById('active-download-box');
+      const downloadLabel = document.getElementById('download-label');
+      const downloadPercent = document.getElementById('download-percent');
+      const downloadProgress = document.getElementById('download-progress');
+      const downloadSpeedText = document.getElementById('download-speed-text');
+
       const macFilesEmpty = document.getElementById('mac-files-empty');
       const macFilesList = document.getElementById('mac-files-list');
-      const downloadZipLink = document.getElementById('download-zip-link');
+      const downloadZipBtn = document.getElementById('download-zip-btn');
 
       const clipInput = document.getElementById('clip-input');
       const sendClipBtn = document.getElementById('send-clip-btn');
@@ -641,40 +821,68 @@ enum MobileWebUI {
       const clearClipBtn = document.getElementById('clear-clip-btn');
       const clipList = document.getElementById('clip-list');
 
-      const CHUNK_THRESHOLD_BYTES = 8 * 1024 * 1024; // 8 MB
+      const SINGLE_SHOT_THRESHOLD = 4 * 1024 * 1024; // 4 MB
+      const DL_CHUNK_BYTES = 4 * 1024 * 1024;        // 4 MB
+      let opticalKeyBytes = null;
       let currentXHR = null;
       let activeUploadId = null;
       let uploadCancelled = false;
       let isUploading = false;
+      let isDownloading = false;
       let currentMacFilesSig = '';
       let currentClipSig = '';
       let wakeLockSentinel = null;
       let csrfToken = '';
       let dlToken = '';
+      const thumbObjectURLs = new Map();
 
-      function scrubSensitiveDOM() {
+      const supportsNativeFileShare = typeof navigator.share === 'function' && typeof navigator.canShare === 'function';
+
+      function loadTabOpticalKey() {
+        if (opticalKeyBytes) return opticalKeyBytes;
+        try {
+          const saved = sessionStorage.getItem('ed_okey');
+          if (saved) {
+            const parsed = base64URLToBytes(saved);
+            if (parsed.length === 32) {
+              opticalKeyBytes = parsed;
+              return parsed;
+            }
+          }
+        } catch (_) {}
+        return null;
+      }
+
+      function saveTabOpticalKey(b64url, bytes32) {
+        opticalKeyBytes = bytes32;
+        try { sessionStorage.setItem('ed_okey', b64url); } catch (_) {}
+      }
+
+      function wipeOpticalKeyAndDOM() {
+        if (opticalKeyBytes) {
+          opticalKeyBytes.fill(0);
+          opticalKeyBytes = null;
+        }
+        try { sessionStorage.removeItem('ed_okey'); } catch (_) {}
         csrfToken = '';
         dlToken = '';
         currentMacFilesSig = '';
         currentClipSig = '';
         clipInput.value = '';
+        for (const u of thumbObjectURLs.values()) {
+          try { URL.revokeObjectURL(u); } catch (_) {}
+        }
+        thumbObjectURLs.clear();
         while (sentList.firstChild) sentList.removeChild(sentList.firstChild);
         while (macFilesList.firstChild) macFilesList.removeChild(macFilesList.firstChild);
         while (clipList.firstChild) clipList.removeChild(clipList.firstChild);
         sentHistoryWrap.hidden = true;
         macFilesList.hidden = true;
         macFilesEmpty.hidden = false;
-        downloadZipLink.hidden = true;
+        downloadZipBtn.hidden = true;
         clipList.hidden = true;
         clearClipBtn.hidden = true;
       }
-
-      function withDlToken(path) {
-        if (!dlToken) return path;
-        return path + (path.includes('?') ? '&' : '?') + 'dl=' + encodeURIComponent(dlToken);
-      }
-
-      const supportsNativeFileShare = typeof navigator.share === 'function' && typeof navigator.canShare === 'function';
 
       function formatBytes(bytes) {
         if (bytes < 1024) return bytes + ' B';
@@ -722,54 +930,145 @@ enum MobileWebUI {
         viewPending.hidden = state !== 'pending_approval';
         viewPaired.hidden = state !== 'paired';
         disconnectBtn.hidden = state !== 'paired' && state !== 'pending_approval';
-        caGuideBox.hidden = !(extra.caAvailable && (state === 'paired' || state === 'pending_approval'));
 
         if (state === 'locked_other_device') {
-          scrubSensitiveDOM();
-          unpairedDesc.textContent = 'This Mac session is locked to another browser tab or device. Click "New QR" on your Mac to pair again.';
+          wipeOpticalKeyAndDOM();
+          unpairedDesc.textContent = 'This Mac session is locked to another browser tab or device. Click "Rotate One-Time QR" on your Mac to pair again.';
           connSubtitle.textContent = 'Session Locked';
         } else if (state === 'unpaired') {
-          scrubSensitiveDOM();
-          connSubtitle.textContent = 'Waiting for QR Scan';
+          connSubtitle.textContent = 'Waiting for Optical QR Scan';
         } else if (state === 'pending_approval') {
           codeBox.textContent = extra.verificationCode || '---';
           connSubtitle.textContent = 'Awaiting Mac Approval';
-          caDownloadLink.href = '/api/ca.crt';
         } else if (state === 'paired') {
           if (extra.csrfToken) csrfToken = extra.csrfToken;
           if (extra.dlToken) dlToken = extra.dlToken;
-          caDownloadLink.href = withDlToken('/api/ca.crt');
-          downloadZipLink.href = withDlToken('/api/download-all.zip');
-          connSubtitle.textContent = 'Paired & Encrypted (TLS 1.3)';
+          connSubtitle.textContent = 'Paired & Encrypted (ChaCha20-Poly1305)';
           const folderDesc = extra.autoFolderMode ? 'Auto-sort: ' + extra.autoFolderMode : 'Single Folder';
           const dedupDesc = extra.skipDuplicates ? 'SHA-256 Duplicate Skip ON' : 'Duplicate Skip OFF';
-          sendModeDesc.textContent = folderDesc + ' | ' + dedupDesc + ' | Auto-resumable 8K video chunks.';
+          sendModeDesc.textContent = folderDesc + ' | ' + dedupDesc + ' | 256-bit ChaCha20-Poly1305 E2EE.';
           renderOutgoingFiles(extra.outgoingFiles || []);
           renderClipboardMessages(extra.clipboardMessages || []);
         }
       }
 
-      async function shareFileViaAndroidSheet(fileMeta, triggerBtn) {
-        const prevLabel = triggerBtn.textContent;
-        triggerBtn.disabled = true;
-        triggerBtn.textContent = '...';
+      async function loadEncryptedThumbnail(fileId, imgEl) {
+        if (thumbObjectURLs.has(fileId)) {
+          imgEl.src = thumbObjectURLs.get(fileId);
+          return;
+        }
+        const key = loadTabOpticalKey();
+        if (!key || !dlToken) return;
         try {
-          const resp = await fetch(withDlToken('/api/download/' + encodeURIComponent(fileMeta.id)));
-          if (!resp.ok) throw new Error('Download failed');
-          const blob = await resp.blob();
-          const fileObj = new File([blob], fileMeta.name, { type: fileMeta.mimeType || 'application/octet-stream' });
-          if (navigator.canShare && navigator.canShare({ files: [fileObj] })) {
-            await navigator.share({ files: [fileObj], title: fileMeta.name });
-          } else {
-            showBanner('Native Share Sheet does not support this file type directly; tap Save instead.');
+          const resp = await fetch('/api/thumbnail/' + encodeURIComponent(fileId) + '?dl=' + encodeURIComponent(dlToken));
+          if (!resp.ok) return;
+          const sealedBuf = new Uint8Array(await resp.arrayBuffer());
+          const jpegBytes = openBytes(key, sealedBuf, 'enclavedrop-v2:thumb:' + fileId);
+          const url = URL.createObjectURL(new Blob([jpegBytes], { type: 'image/jpeg' }));
+          thumbObjectURLs.set(fileId, url);
+          imgEl.src = url;
+        } catch (_) {}
+      }
+
+      async function downloadAndDecryptTarget(targetId, filename, totalSize, mimeType, shareViaSheet = false) {
+        if (isDownloading) return;
+        const key = loadTabOpticalKey();
+        if (!key) {
+          showBanner('Optical session key missing; re-scan QR code.');
+          return;
+        }
+
+        isDownloading = true;
+        showBanner('');
+        activeDownloadBox.hidden = false;
+        downloadLabel.textContent = 'Decrypting ' + filename + '...';
+        downloadProgress.value = 0;
+        downloadPercent.textContent = '0%';
+        downloadSpeedText.textContent = '0 MB/s';
+        await acquireWakeLock();
+
+        const startedAt = performance.now();
+        try {
+          // Stream directly to disk via FileSystemWritableFileStream if supported and saving (not sharing)
+          let writableStream = null;
+          if (!shareViaSheet && typeof window.showSaveFilePicker === 'function') {
+            try {
+              const handle = await window.showSaveFilePicker({ suggestedName: filename });
+              writableStream = await handle.createWritable();
+            } catch (pickerErr) {
+              if (pickerErr && pickerErr.name === 'AbortError') {
+                return;
+              }
+              writableStream = null;
+            }
           }
+
+          const decryptedParts = [];
+          let offset = 0;
+
+          while (offset < totalSize || (totalSize === 0 && offset === 0)) {
+            const reqLen = Math.min(DL_CHUNK_BYTES, Math.max(0, totalSize - offset));
+            const url = '/api/dl-chunk/' + encodeURIComponent(targetId) +
+              '?dl=' + encodeURIComponent(dlToken) +
+              '&offset=' + offset +
+              '&len=' + reqLen;
+            const resp = await fetch(url);
+            if (!resp.ok) {
+              throw new Error('Encrypted download failed (' + resp.status + ')');
+            }
+            const sealedBytes = new Uint8Array(await resp.arrayBuffer());
+            const plainChunk = openBytes(key, sealedBytes, 'enclavedrop-v2:dl:' + targetId + ':' + offset);
+
+            if (writableStream) {
+              await writableStream.write(plainChunk);
+            } else {
+              decryptedParts.push(plainChunk);
+            }
+
+            offset += plainChunk.length;
+            const pct = totalSize > 0 ? Math.min(100, Math.round((offset / totalSize) * 100)) : 100;
+            downloadProgress.value = pct;
+            downloadPercent.textContent = pct + '%';
+
+            const elapsedSec = Math.max(0.05, (performance.now() - startedAt) / 1000);
+            const mbps = (offset / 1048576) / elapsedSec;
+            downloadSpeedText.textContent = mbps.toFixed(1) + ' MB/s (' + formatBytes(offset) + ' / ' + formatBytes(totalSize) + ')';
+
+            if (totalSize === 0 || plainChunk.length === 0) break;
+          }
+
+          if (writableStream) {
+            await writableStream.close();
+            showBanner('Decrypted and saved ' + filename + '.', false);
+            return;
+          }
+
+          const finalBlob = new Blob(decryptedParts, { type: mimeType || 'application/octet-stream' });
+          if (shareViaSheet) {
+            const fileObj = new File([finalBlob], filename, { type: mimeType || 'application/octet-stream' });
+            if (navigator.canShare && navigator.canShare({ files: [fileObj] })) {
+              await navigator.share({ files: [fileObj], title: filename });
+              return;
+            }
+          }
+
+          const objUrl = URL.createObjectURL(finalBlob);
+          const a = document.createElement('a');
+          a.href = objUrl;
+          a.setAttribute('download', filename);
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(objUrl), 30000);
+          showBanner('Decrypted and saved ' + filename + ' to Downloads.', false);
         } catch (err) {
           if (err && err.name !== 'AbortError') {
-            showBanner('Could not share file directly; tap Save instead.');
+            showBanner(err.message || 'Decryption or download failed.');
           }
         } finally {
-          triggerBtn.disabled = false;
-          triggerBtn.textContent = prevLabel;
+          isDownloading = false;
+          activeDownloadBox.hidden = true;
+          await releaseWakeLock();
         }
       }
 
@@ -785,13 +1084,13 @@ enum MobileWebUI {
         if (!files.length) {
           macFilesEmpty.hidden = false;
           macFilesList.hidden = true;
-          downloadZipLink.hidden = true;
+          downloadZipBtn.hidden = true;
           return;
         }
 
         macFilesEmpty.hidden = true;
         macFilesList.hidden = false;
-        downloadZipLink.hidden = files.length < 2;
+        downloadZipBtn.hidden = files.length < 2;
 
         for (const f of files) {
           const li = document.createElement('li');
@@ -800,12 +1099,11 @@ enum MobileWebUI {
           if (f.hasThumbnail) {
             const img = document.createElement('img');
             img.className = 'thumb-img';
-            img.src = withDlToken('/api/thumbnail/' + encodeURIComponent(f.id));
             img.alt = '';
             img.width = 44;
             img.height = 44;
-            img.loading = 'lazy';
             li.appendChild(img);
+            loadEncryptedThumbnail(f.id, img);
           }
 
           const meta = document.createElement('div');
@@ -827,22 +1125,21 @@ enum MobileWebUI {
           const actions = document.createElement('div');
           actions.className = 'action-cluster';
 
-          // Offer native Android Share button for files <= 120 MB
           if (supportsNativeFileShare && (f.size || 0) <= 125829120) {
             const shareBtn = document.createElement('button');
             shareBtn.type = 'button';
             shareBtn.className = 'btn-secondary btn-compact';
             shareBtn.textContent = 'Share';
-            shareBtn.addEventListener('click', () => shareFileViaAndroidSheet(f, shareBtn));
+            shareBtn.addEventListener('click', () => downloadAndDecryptTarget(f.id, f.name, f.size || 0, f.mimeType, true));
             actions.appendChild(shareBtn);
           }
 
-          const link = document.createElement('a');
-          link.className = 'btn-link btn-primary btn-compact';
-          link.href = withDlToken('/api/download/' + encodeURIComponent(f.id));
-          link.setAttribute('download', f.name);
-          link.textContent = 'Save';
-          actions.appendChild(link);
+          const saveBtn = document.createElement('button');
+          saveBtn.type = 'button';
+          saveBtn.className = 'btn-primary btn-compact';
+          saveBtn.textContent = 'Save';
+          saveBtn.addEventListener('click', () => downloadAndDecryptTarget(f.id, f.name, f.size || 0, f.mimeType, false));
+          actions.appendChild(saveBtn);
 
           li.appendChild(actions);
           macFilesList.appendChild(li);
@@ -900,11 +1197,22 @@ enum MobileWebUI {
           copyBtn.textContent = 'Copy';
           copyBtn.addEventListener('click', async () => {
             try {
-              await navigator.clipboard.writeText(item.text || '');
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(item.text || '');
+              } else {
+                const ta = document.createElement('textarea');
+                ta.value = item.text || '';
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                ta.remove();
+              }
               copyBtn.textContent = 'Copied';
               setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1400);
             } catch (_) {
-              showBanner('Select text manually to copy on this browser.');
+              showBanner('Tap and hold the text to copy.');
             }
           });
           actions.appendChild(copyBtn);
@@ -917,7 +1225,8 @@ enum MobileWebUI {
 
       async function postClipboardText(text) {
         const clean = (text || '').trim();
-        if (!clean) return;
+        const key = loadTabOpticalKey();
+        if (!clean || !key) return;
         try {
           const resp = await fetch('/api/clipboard', {
             method: 'POST',
@@ -925,15 +1234,16 @@ enum MobileWebUI {
               'Content-Type': 'application/json',
               'X-EnclaveDrop-CSRF': csrfToken
             },
-            body: JSON.stringify({ text: clean })
+            body: sealJSONEnvelope(key, { text: clean }, 'enclavedrop-v2:clipboard')
           });
-          const data = await resp.json();
+          const raw = await resp.json();
           if (resp.ok) {
+            const data = openJSONEnvelopeObject(key, raw, 'enclavedrop-v2:clipboard-resp');
             clipInput.value = '';
             renderClipboardMessages(data.clipboardMessages || []);
-            showBanner('Sent text to your Mac clipboard pad.', false);
+            showBanner('Encrypted text beamed to your Mac.', false);
           } else {
-            showBanner(data.error || 'Could not send clipboard text.');
+            showBanner(raw.error || 'Could not send clipboard text.');
           }
         } catch (_) {
           showBanner('Network error sending clipboard text.');
@@ -981,62 +1291,58 @@ enum MobileWebUI {
 
         const pill = document.createElement('span');
         pill.className = res.duplicateSkipped ? 'status-pill skipped' : 'status-pill';
-        pill.textContent = res.duplicateSkipped ? 'Duplicate Skipped' : 'Verified';
+        pill.textContent = res.duplicateSkipped ? 'Duplicate Skipped' : 'E2EE Verified';
 
         li.appendChild(meta);
         li.appendChild(pill);
         sentList.prepend(li);
       }
 
-      function updateProgressUI(loadedBytes, totalBytes, startedAtMs, prefixNote = '') {
-        const pct = totalBytes > 0 ? Math.min(100, Math.round((loadedBytes / totalBytes) * 100)) : 100;
-        uploadProgress.value = pct;
-        uploadPercent.textContent = pct + '%';
+      async function sendEncryptedSingleShotFile(file, index, totalCount) {
+        const key = loadTabOpticalKey();
+        if (!key) throw new Error('Optical key missing');
 
-        const elapsedSec = Math.max(0.05, (performance.now() - startedAtMs) / 1000);
-        const mbps = (loadedBytes / 1048576) / elapsedSec;
-        const remainingBytes = Math.max(0, totalBytes - loadedBytes);
-        const etaSec = mbps > 0.1 ? Math.ceil((remainingBytes / 1048576) / mbps) : 0;
-        const etaText = etaSec > 0 ? ' - ' + etaSec + 's left' : '';
-        uploadSpeedEta.textContent = prefixNote + mbps.toFixed(1) + ' MB/s (' + formatBytes(loadedBytes) + ' / ' + formatBytes(totalBytes) + ')' + etaText;
-      }
+        uploadLabel.textContent = '(' + index + '/' + totalCount + ') ' + file.name;
+        uploadProgress.value = 0;
+        uploadPercent.textContent = '0%';
+        uploadSpeedEta.textContent = 'Encrypting ' + formatBytes(file.size) + '...';
 
-      function sendSingleShotFile(file, index, totalCount) {
+        const plainBytes = new Uint8Array(await file.arrayBuffer());
+        const sealedBody = sealBytes(key, plainBytes, 'enclavedrop-v2:upload-body');
+        const metaBytes = textEncoder.encode(JSON.stringify({ filename: file.name }));
+        const sealedMetaB64 = bytesToBase64(sealBytes(key, metaBytes, 'enclavedrop-v2:upload-meta'));
+
         return new Promise((resolve, reject) => {
           const xhr = new XMLHttpRequest();
           currentXHR = xhr;
           const startedAt = performance.now();
 
-          uploadLabel.textContent = '(' + index + '/' + totalCount + ') ' + file.name;
-          uploadProgress.value = 0;
-          uploadPercent.textContent = '0%';
-          uploadSpeedEta.textContent = '0 MB/s - ' + formatBytes(file.size);
-
           xhr.open('POST', '/api/upload', true);
           xhr.setRequestHeader('Content-Type', 'application/octet-stream');
-          xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name));
+          xhr.setRequestHeader('X-Encrypted-Meta', sealedMetaB64);
           xhr.setRequestHeader('X-EnclaveDrop-CSRF', csrfToken);
 
           xhr.upload.addEventListener('progress', (ev) => {
             if (!ev.lengthComputable) return;
-            updateProgressUI(ev.loaded, ev.total, startedAt);
+            const pct = ev.total > 0 ? Math.min(100, Math.round((ev.loaded / ev.total) * 100)) : 100;
+            uploadProgress.value = pct;
+            uploadPercent.textContent = pct + '%';
+            const elapsedSec = Math.max(0.05, (performance.now() - startedAt) / 1000);
+            const mbps = (ev.loaded / 1048576) / elapsedSec;
+            uploadSpeedEta.textContent = mbps.toFixed(1) + ' MB/s (' + formatBytes(Math.min(file.size, ev.loaded)) + ' / ' + formatBytes(file.size) + ')';
           });
 
           xhr.addEventListener('load', () => {
             currentXHR = null;
             if (xhr.status >= 200 && xhr.status < 300) {
               try {
-                resolve(JSON.parse(xhr.responseText));
-              } catch (_) {
-                resolve({ name: file.name, size: file.size, sha256: '' });
+                const env = JSON.parse(xhr.responseText);
+                resolve(openJSONEnvelopeObject(key, env, 'enclavedrop-v2:upload-resp'));
+              } catch (e) {
+                reject(new Error('Response authentication failed.'));
               }
             } else {
-              let errMsg = 'Upload failed (' + xhr.status + ')';
-              try {
-                const errJson = JSON.parse(xhr.responseText);
-                if (errJson.error) errMsg = errJson.error;
-              } catch (_) {}
-              reject(new Error(errMsg));
+              reject(new Error('Upload failed (' + xhr.status + ')'));
             }
           });
 
@@ -1050,11 +1356,11 @@ enum MobileWebUI {
             reject(new Error('CANCELLED'));
           });
 
-          xhr.send(file);
+          xhr.send(sealedBody);
         });
       }
 
-      function sendOneChunkXHR(uploadId, blobSlice, chunkOffset, totalFileSize, baselineBytes, startedAtMs, resumeTag) {
+      function sendSealedChunkXHR(key, uploadId, sealedSlice, plainLen, chunkOffset, totalFileSize, baselineBytes, startedAtMs, resumeTag) {
         return new Promise((resolve, reject) => {
           const xhr = new XMLHttpRequest();
           currentXHR = xhr;
@@ -1067,7 +1373,8 @@ enum MobileWebUI {
 
           xhr.upload.addEventListener('progress', (ev) => {
             if (!ev.lengthComputable) return;
-            const totalUploadedNow = chunkOffset + ev.loaded;
+            const approxPlainLoaded = Math.min(plainLen, ev.loaded);
+            const totalUploadedNow = chunkOffset + approxPlainLoaded;
             const newlySentSinceResume = Math.max(0, totalUploadedNow - baselineBytes);
             const pct = totalFileSize > 0 ? Math.min(100, Math.round((totalUploadedNow / totalFileSize) * 100)) : 100;
             uploadProgress.value = pct;
@@ -1085,9 +1392,10 @@ enum MobileWebUI {
             currentXHR = null;
             if (xhr.status >= 200 && xhr.status < 300) {
               try {
-                resolve(JSON.parse(xhr.responseText));
+                const env = JSON.parse(xhr.responseText);
+                resolve(openJSONEnvelopeObject(key, env, 'enclavedrop-v2:chunk-resp'));
               } catch (_) {
-                resolve({ receivedBytes: chunkOffset + blobSlice.size });
+                reject(new Error('Chunk response authentication failed'));
               }
             } else if (xhr.status === 409) {
               try {
@@ -1113,11 +1421,14 @@ enum MobileWebUI {
             reject(new Error('CANCELLED'));
           });
 
-          xhr.send(blobSlice);
+          xhr.send(sealedSlice);
         });
       }
 
-      async function sendResumableChunkedFile(file, index, totalCount) {
+      async function sendResumableEncryptedFile(file, index, totalCount) {
+        const key = loadTabOpticalKey();
+        if (!key) throw new Error('Optical key missing');
+
         uploadLabel.textContent = '(' + index + '/' + totalCount + ') ' + file.name;
         const clientKey = String(file.lastModified || 0);
 
@@ -1127,20 +1438,21 @@ enum MobileWebUI {
             'Content-Type': 'application/json',
             'X-EnclaveDrop-CSRF': csrfToken
           },
-          body: JSON.stringify({
+          body: sealJSONEnvelope(key, {
             filename: file.name,
             totalBytes: file.size,
             clientKey
-          })
+          }, 'enclavedrop-v2:upload-init')
         });
-        const initData = await initResp.json();
+        const initRaw = await initResp.json();
         if (!initResp.ok) {
-          throw new Error(initData.error || 'Failed to initialize resumable transfer.');
+          throw new Error(initRaw.error || 'Failed to initialize resumable transfer.');
         }
+        const initData = openJSONEnvelopeObject(key, initRaw, 'enclavedrop-v2:upload-init-resp');
 
         const uploadId = initData.uploadId;
         activeUploadId = uploadId;
-        const chunkSize = initData.chunkSize || (16 * 1024 * 1024);
+        const chunkSize = initData.chunkSize || (4 * 1024 * 1024);
         let offset = initData.receivedBytes || 0;
         const baselineBytes = offset;
         const resumeTag = offset > 0 ? '[Resumed] ' : '';
@@ -1150,18 +1462,20 @@ enum MobileWebUI {
           const pct = Math.min(100, Math.round((offset / file.size) * 100));
           uploadProgress.value = pct;
           uploadPercent.textContent = pct + '%';
-          uploadSpeedEta.textContent = 'Resuming from ' + formatBytes(offset) + '...';
+          uploadSpeedEta.textContent = 'Resuming encrypted stream from ' + formatBytes(offset) + '...';
         }
 
         while (offset < file.size) {
           if (uploadCancelled) throw new Error('CANCELLED');
           const nextEnd = Math.min(file.size, offset + chunkSize);
-          const slice = file.slice(offset, nextEnd);
+          const plainBuf = new Uint8Array(await file.slice(offset, nextEnd).arrayBuffer());
+          const chunkAAD = 'enclavedrop-v2:chunk:' + uploadId + ':' + offset;
+          const sealedChunk = sealBytes(key, plainBuf, chunkAAD);
 
           let attempt = 0;
           while (true) {
             try {
-              const chunkRes = await sendOneChunkXHR(uploadId, slice, offset, file.size, baselineBytes, startedAtMs, resumeTag);
+              const chunkRes = await sendSealedChunkXHR(key, uploadId, sealedChunk, plainBuf.length, offset, file.size, baselineBytes, startedAtMs, resumeTag);
               offset = chunkRes.receivedBytes ?? nextEnd;
               break;
             } catch (err) {
@@ -1174,7 +1488,7 @@ enum MobileWebUI {
               if (attempt > 4) {
                 throw new Error('Connection interrupted; re-select the file anytime to resume from ' + formatBytes(offset) + '.');
               }
-              uploadSpeedEta.textContent = 'Wi-Fi blip - retrying chunk (' + attempt + '/4)...';
+              uploadSpeedEta.textContent = 'Wi-Fi blip - retrying encrypted chunk (' + attempt + '/4)...';
               await new Promise((r) => setTimeout(r, 900 * attempt));
             }
           }
@@ -1187,14 +1501,14 @@ enum MobileWebUI {
             'Content-Type': 'application/json',
             'X-EnclaveDrop-CSRF': csrfToken
           },
-          body: JSON.stringify({ uploadId })
+          body: sealJSONEnvelope(key, { uploadId }, 'enclavedrop-v2:upload-complete')
         });
-        const completeData = await completeResp.json();
+        const completeRaw = await completeResp.json();
         activeUploadId = null;
         if (!completeResp.ok) {
-          throw new Error(completeData.error || 'Failed finalizing chunked file.');
+          throw new Error(completeRaw.error || 'Failed finalizing chunked file.');
         }
-        return completeData;
+        return openJSONEnvelopeObject(key, completeRaw, 'enclavedrop-v2:upload-resp');
       }
 
       async function handleSelectedFiles(fileList) {
@@ -1215,9 +1529,9 @@ enum MobileWebUI {
           for (let i = 0; i < files.length; i++) {
             if (uploadCancelled) break;
             const file = files[i];
-            const res = file.size > CHUNK_THRESHOLD_BYTES
-              ? await sendResumableChunkedFile(file, i + 1, files.length)
-              : await sendSingleShotFile(file, i + 1, files.length);
+            const res = (file.size > SINGLE_SHOT_THRESHOLD || file.size === 0)
+              ? await sendResumableEncryptedFile(file, i + 1, files.length)
+              : await sendEncryptedSingleShotFile(file, i + 1, files.length);
             addSentHistoryRow(res, file);
             if (res.duplicateSkipped) {
               skippedCount++;
@@ -1227,7 +1541,7 @@ enum MobileWebUI {
           }
           if (!uploadCancelled && (savedCount > 0 || skippedCount > 0)) {
             const parts = [];
-            if (savedCount > 0) parts.push('Saved ' + savedCount + (savedCount === 1 ? ' file' : ' files'));
+            if (savedCount > 0) parts.push('Encrypted & saved ' + savedCount + (savedCount === 1 ? ' file' : ' files'));
             if (skippedCount > 0) parts.push('skipped ' + skippedCount + ' duplicate' + (skippedCount === 1 ? '' : 's'));
             showBanner(parts.join(', ') + ' on your Mac.', false);
           }
@@ -1254,24 +1568,39 @@ enum MobileWebUI {
         if (!rawHash.startsWith('#')) return false;
         const params = new URLSearchParams(rawHash.slice(1));
         const pairToken = params.get('pair');
-        if (!pairToken) return false;
+        const okeyB64URL = params.get('okey');
 
+        // Immediately scrub the optical key & pairing token from the browser URL bar and history
         history.replaceState(null, '', window.location.pathname);
+
+        if (!pairToken || !okeyB64URL) return false;
+
+        let parsedKey;
+        try {
+          parsedKey = base64URLToBytes(okeyB64URL);
+          if (parsedKey.length !== 32) throw new Error('Invalid key length');
+        } catch (_) {
+          showBanner('Invalid optical key in QR code. Scan the current QR on your Mac.');
+          return false;
+        }
+
+        saveTabOpticalKey(okeyB64URL, parsedKey);
 
         try {
           const resp = await fetch('/api/pair', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
+            body: sealJSONEnvelope(parsedKey, {
               pairToken,
               deviceLabel: detectDeviceLabel()
-            })
+            }, 'enclavedrop-v2:pair')
           });
-          const data = await resp.json();
+          const raw = await resp.json();
           if (!resp.ok) {
-            showBanner(data.error || 'Pairing rejected.');
+            showBanner(raw.error || 'Pairing rejected.');
             return false;
           }
+          const data = openJSONEnvelopeObject(parsedKey, raw, 'enclavedrop-v2:pair-resp');
           setViewState(data.state, data);
           return true;
         } catch (_) {
@@ -1284,8 +1613,18 @@ enum MobileWebUI {
         try {
           const resp = await fetch('/api/status', { cache: 'no-store' });
           if (!resp.ok) return;
-          const data = await resp.json();
-          setViewState(data.state, data);
+          const raw = await resp.json();
+          if (raw.sealed) {
+            const key = loadTabOpticalKey();
+            if (!key) {
+              setViewState('unpaired');
+              return;
+            }
+            const data = openJSONEnvelopeObject(key, raw, 'enclavedrop-v2:status');
+            setViewState(data.state, data);
+          } else {
+            setViewState(raw.state || 'unpaired', raw);
+          }
         } catch (_) {
           connSubtitle.textContent = 'Mac Session Offline';
         }
@@ -1296,11 +1635,37 @@ enum MobileWebUI {
       mediaInput.addEventListener('change', () => handleSelectedFiles(mediaInput.files));
       anyFileInput.addEventListener('change', () => handleSelectedFiles(anyFileInput.files));
 
+      downloadZipBtn.addEventListener('click', async () => {
+        if (isDownloading) return;
+        const key = loadTabOpticalKey();
+        if (!key) return;
+        try {
+          const resp = await fetch('/api/prepare-batch-zip', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-EnclaveDrop-CSRF': csrfToken
+            },
+            body: '{}'
+          });
+          const raw = await resp.json();
+          if (!resp.ok) {
+            showBanner(raw.error || 'Could not prepare batch ZIP.');
+            return;
+          }
+          const info = openJSONEnvelopeObject(key, raw, 'enclavedrop-v2:batch-zip');
+          await downloadAndDecryptTarget(info.targetId, info.name, info.size, info.mimeType, false);
+        } catch (_) {
+          showBanner('Failed preparing encrypted ZIP bundle.');
+        }
+      });
+
       cancelUploadBtn.addEventListener('click', async () => {
         uploadCancelled = true;
         const cancelId = activeUploadId;
+        const key = loadTabOpticalKey();
         if (currentXHR) currentXHR.abort();
-        if (cancelId) {
+        if (cancelId && key) {
           try {
             await fetch('/api/upload/cancel', {
               method: 'POST',
@@ -1308,7 +1673,7 @@ enum MobileWebUI {
                 'Content-Type': 'application/json',
                 'X-EnclaveDrop-CSRF': csrfToken
               },
-              body: JSON.stringify({ uploadId: cancelId })
+              body: sealJSONEnvelope(key, { uploadId: cancelId }, 'enclavedrop-v2:upload-cancel')
             });
           } catch (_) {}
         }
@@ -1330,6 +1695,8 @@ enum MobileWebUI {
       });
 
       clearClipBtn.addEventListener('click', async () => {
+        const key = loadTabOpticalKey();
+        if (!key) return;
         try {
           const resp = await fetch('/api/clipboard/clear', {
             method: 'POST',
@@ -1337,7 +1704,7 @@ enum MobileWebUI {
               'Content-Type': 'application/json',
               'X-EnclaveDrop-CSRF': csrfToken
             },
-            body: '{}'
+            body: sealJSONEnvelope(key, {}, 'enclavedrop-v2:clipboard-clear')
           });
           if (resp.ok) renderClipboardMessages([]);
         } catch (_) {}
@@ -1357,9 +1724,9 @@ enum MobileWebUI {
             body: '{}'
           });
         } catch (_) {}
-        scrubSensitiveDOM();
+        wipeOpticalKeyAndDOM();
         setViewState('unpaired');
-        showBanner('Disconnected and wiped session credentials.', false);
+        showBanner('Disconnected and wiped optical key & session credentials.', false);
       });
 
       (async () => {
