@@ -1,0 +1,49 @@
+name: Bug Report
+description: Report a transfer, pairing, or UI issue in CipherDrop
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! Please do **not** include any confidential filenames, personal IPs beyond private `192.168.x.x` / `10.x.x.x` examples, or sensitive data.
+  - type: input
+    id: macos
+    attributes:
+      label: macOS Version & Chip
+      placeholder: "e.g., macOS 15.3 (Apple M3 Pro)"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Mobile Device & Browser
+      placeholder: "e.g., Samsung Galaxy S24 Ultra (Chrome 134) or Google Pixel 9 Pro"
+    validations:
+      required: true
+  - type: dropdown
+    id: network
+    attributes:
+      label: Network Mode
+      options:
+        - Home / Office Wi-Fi Router
+        - Phone Personal Hotspot (Mac connected to Phone)
+        - Mac Internet Sharing Hotspot
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Start CipherDrop on Mac...
+        2. Scan QR code on phone...
+        3. Select a 4 GB video...
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What Happened vs. Expected Behavior
+    validations:
+      required: true

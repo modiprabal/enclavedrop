@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="CipherDrop Logo">
+  <defs>
+    <linearGradient id="cd-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#071326"/>
+      <stop offset="52%" stop-color="#0A3666"/>
+      <stop offset="100%" stop-color="#0EA5E9"/>
+    </linearGradient>
+    <linearGradient id="cd-shield" x1="20%" y1="10%" x2="80%" y2="90%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="224" height="224" rx="52" ry="52" fill="url(#cd-bg)"/>
+  <rect x="17.5" y="17.5" width="221" height="221" rx="50.5" ry="50.5" fill="none" stroke="#7DD3FC" stroke-opacity="0.32" stroke-width="3"/>
+  <path d="M128 46 L194 72 V126 C194 169 165 201 128 214 C91 201 62 169 62 126 V72 Z" fill="#061529" fill-opacity="0.58" stroke="url(#cd-shield)" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M104 106 H158 M142 90 L158 106 L142 122" fill="none" stroke="#F8FAFC" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M152 146 H98 M114 130 L98 146 L114 162" fill="none" stroke="#38BDF8" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

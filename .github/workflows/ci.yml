@@ -1,0 +1,54 @@
+name: Build & Security Audit
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  macos-build-and-verify:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build CipherDrop.app and package DMG/ZIP
+        run: |
+          chmod +x build_app.sh scripts/package_release.sh
+          ./scripts/package_release.sh "${GITHUB_REF_NAME#v}"
+
+      - name: Verify zero external internet URLs in binary
+        run: |
+          if strings dist/CipherDrop.app/Contents/MacOS/CipherDrop | grep -E "https?://[a-zA-Z0-9]" | grep -v "w3.org/2000/svg"; then
+            echo "Error: Unexpected external URL found in CipherDrop binary!" >&2
+            exit 1
+          fi
+
+      - name: Run 25-vector cryptographic and security verification suite
+        run: |
+          TMPBIN="$(mktemp)"
+          swiftc -O -parse-as-library \
+            Sources/CipherDrop/NetworkUtils.swift \
+            Sources/CipherDrop/PrivateRootCAManager.swift \
+            Sources/CipherDrop/TLSIdentityProvider.swift \
+            Sources/CipherDrop/TransferModels.swift \
+            Sources/CipherDrop/ClipboardVault.swift \
+            Sources/CipherDrop/ZipArchiveService.swift \
+            Sources/CipherDrop/MediaIntelligenceService.swift \
+            Sources/CipherDrop/ChunkedUploadManager.swift \
+            Sources/CipherDrop/MacNotificationService.swift \
+            Sources/CipherDrop/MobileWebUI.swift \
+            Sources/CipherDrop/HTTPStreamServer.swift \
+            scripts/verify_server.swift \
+            -o "$TMPBIN"
+          "$TMPBIN"
+          rm -f "$TMPBIN"
+
+      - name: Upload DMG, ZIP, and SHA256SUMS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: CipherDrop-macOS-Release
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/SHA256SUMS.txt

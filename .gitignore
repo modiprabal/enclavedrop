@@ -1,0 +1,11 @@
+# Swift Package Manager & Xcode build outputs
+.build/
+dist/
+DerivedData/
+.swiftpm/
+*.xcodeproj
+*.xcworkspace
+
+# macOS Finder metadata
+.DS_Store
+._*
